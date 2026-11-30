@@ -339,6 +339,9 @@ permissions:
 # pnpm keeps optional deps inside the virtual store, so hoist it to the root.
 publicHoistPattern:
   - "@cursor/sdk-*"
+  # Vite+ resolves these from the checkout first, including in fresh sync worktrees.
+  - oxfmt
+  - oxlint
 
 minimumReleaseAgeExclude:
   - "@legendapp/list@3.9.0"
