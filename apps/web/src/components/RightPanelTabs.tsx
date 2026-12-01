@@ -233,6 +233,7 @@ const LAUNCHER_SHORTCUT_BLOCKING_LAYERS = [
   "autocomplete-popup",
 ]
   .map((slot) => `[data-slot="${slot}"]:is([data-open],[data-ending-style])`)
+  .concat('[data-context-menu="true"]')
   .join(",");
 
 const SURFACE_UNAVAILABLE_HINTS = {
@@ -1444,7 +1445,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     if (addSurfaceMenuBlocked()) return;
     event.preventDefault();
     event.stopPropagation();
-    if (!event.repeat) {
+    if (!event.repeat && !addSurfaceMenuOpen) {
       addSurfaceTriggerRef.current?.focus();
       setAddSurfaceMenuOpen(true);
     }

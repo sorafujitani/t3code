@@ -16,6 +16,7 @@ import {
   getProviderClient,
   openRouterIcon,
   resolveProviderIconKind,
+  xaiIcon,
 } from "@t3tools/client-runtime/provider-clients";
 
 type ProviderIconProps = {
@@ -116,7 +117,9 @@ export function ProviderIcon(props: ProviderIconProps) {
       ? deepseekIcon
       : iconKind === "openrouter"
         ? openRouterIcon
-        : getProviderClient(iconKind)?.icon;
+        : iconKind === "xai"
+          ? xaiIcon
+          : getProviderClient(iconKind)?.icon;
   if (packageIcon) {
     const themeFill = (fill: { readonly light: string; readonly dark: string }) =>
       isDarkMode ? fill.dark : fill.light;
