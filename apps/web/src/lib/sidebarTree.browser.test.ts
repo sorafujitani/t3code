@@ -185,4 +185,60 @@ describe("sidebar keyboard navigation", () => {
       expect(document.activeElement).toBe(document.body);
     }
   });
+
+  it("supports j/k/h/l navigation, [/] project group jumping, and Show more expansion", () => {
+    using tree = setup();
+    const projectA = tree.row("folder:a");
+    projectA.setAttribute("aria-expanded", "true");
+    const threadA1 = tree.row("thread:a1", "folder:a");
+    const showMoreA = tree.row("folder:a:more", "folder:a");
+    showMoreA.setAttribute("aria-expanded", "false");
+    showMoreA.addEventListener("click", () => {
+      const expanded = showMoreA.getAttribute("aria-expanded") === "true";
+      showMoreA.setAttribute("aria-expanded", String(!expanded));
+    });
+    const projectB = tree.row("folder:b");
+    projectB.setAttribute("aria-expanded", "false");
+    projectB.addEventListener("click", () => {
+      const expanded = projectB.getAttribute("aria-expanded") === "true";
+      projectB.setAttribute("aria-expanded", String(!expanded));
+      if (expanded) tree.root.querySelector('[data-sidebar-row="thread:b1"]')?.remove();
+      else tree.row("thread:b1", "folder:b");
+    });
+
+    tree.install();
+    projectA.focus();
+
+    // j / k move across rows
+    press(projectA, "j");
+    expect(document.activeElement).toBe(threadA1);
+    press(threadA1, "j");
+    expect(document.activeElement).toBe(showMoreA);
+
+    // l / h toggle Show more / Show less, and a second h returns to parent project
+    press(showMoreA, "l");
+    expect(showMoreA.getAttribute("aria-expanded")).toBe("true");
+    press(showMoreA, "h");
+    expect(showMoreA.getAttribute("aria-expanded")).toBe("false");
+    press(showMoreA, "h");
+    expect(document.activeElement).toBe(projectA);
+
+    // ] / [ jump between top-level project groups
+    press(projectA, "]");
+    expect(document.activeElement).toBe(projectB);
+    press(projectB, "l");
+    expect(projectB.getAttribute("aria-expanded")).toBe("true");
+    press(projectB, "l");
+    const threadB1 = document.activeElement as HTMLElement;
+    expect(threadB1.dataset.sidebarRow).toBe("thread:b1");
+    // [ from inside a project jumps back to its folder header, then to previous project
+    press(threadB1, "[");
+    expect(document.activeElement).toBe(projectB);
+    press(projectB, "[");
+    expect(document.activeElement).toBe(projectA);
+    // k from threadA1 moves back to projectA
+    press(projectA, "j");
+    press(threadA1, "k");
+    expect(document.activeElement).toBe(projectA);
+  });
 });

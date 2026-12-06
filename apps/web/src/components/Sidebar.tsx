@@ -2,6 +2,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { m } from "../i18n/messages";
 import { attachSidebarTree } from "../lib/sidebarTree";
+import { requestWorkspaceFocus } from "../lib/workspaceFocus";
 import { type EnvironmentId, type ScopedProjectRef } from "@t3tools/contracts";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import {
@@ -638,6 +639,16 @@ function useSidebarThreads(input: {
         if (!next.delete(projectKey)) next.add(projectKey);
         return next;
       }),
+    expandProjectFolderShowAll: (group: SidebarProjectSnapshot) => {
+      const keys = sidebarFolderExpansionKeys(group);
+      setProjectExpanded(keys, true);
+      setShowAllFolderKeys((current) => {
+        if (current.has(group.projectKey)) return current;
+        const next = new Set(current);
+        next.add(group.projectKey);
+        return next;
+      });
+    },
     renderedSettledThreads,
     visibleSnoozedThreads,
     visibleWorkingThreads,
@@ -1389,6 +1400,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectFolders,
     toggleProjectFolder,
     toggleProjectFolderShowAll,
+    expandProjectFolderShowAll,
     renderedSettledThreads,
     visibleSnoozedThreads,
     visibleWorkingThreads,
@@ -3099,6 +3111,75 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         platform: navigator.platform,
         context: threadShortcutContext(routeThreadRef),
       });
+      const hasOpenModalLayer = () =>
+        Array.from(
+          document.querySelectorAll(
+            '[role="dialog"], [role="alertdialog"], [data-slot="menu-popup"]',
+          ),
+        ).some((layer) => layer.checkVisibility({ visibilityProperty: true }));
+      const revealSidebarAndFocus = (selector?: string) => {
+        setOpen(true);
+        if (isMobile) setOpenMobile(true);
+        const tryFocus = () => {
+          const root = threadListRef.current;
+          if (!root) return false;
+          const target =
+            (selector ? root.querySelector<HTMLElement>(selector) : null) ??
+            root.querySelector<HTMLElement>('[data-sidebar-row][aria-current="page"]') ??
+            root.querySelector<HTMLElement>("[data-sidebar-row]");
+          if (!target || target.matches(":disabled")) return false;
+          target.scrollIntoView({ block: "nearest" });
+          target.focus({ preventScroll: true });
+          return document.activeElement === target;
+        };
+        if (!tryFocus()) {
+          requestWorkspaceFocus({
+            area: "sidebar",
+            restore: false,
+            selector: selector ?? '[data-sidebar-row][aria-current="page"], [data-sidebar-row]',
+          });
+          window.requestAnimationFrame(() => {
+            tryFocus();
+          });
+        }
+      };
+      const resolveTargetProjectFolder = () => {
+        if (!projectFolders || projectFolders.length === 0) return null;
+        const active = document.activeElement;
+        if (active instanceof HTMLElement) {
+          const ownerRow =
+            active.closest<HTMLElement>("[data-sidebar-row]") ??
+            (active.dataset.sidebarActionFor
+              ? threadListRef.current?.querySelector<HTMLElement>(
+                  `[data-sidebar-row="${CSS.escape(active.dataset.sidebarActionFor)}"]`,
+                )
+              : null);
+          const rowKey = ownerRow?.dataset.sidebarRow;
+          const parentKey = ownerRow?.dataset.sidebarParent;
+          const folderId = rowKey?.startsWith("folder:")
+            ? rowKey.endsWith(":more")
+              ? rowKey.slice(0, -":more".length)
+              : rowKey
+            : parentKey?.startsWith("folder:")
+              ? parentKey
+              : null;
+          if (folderId) {
+            const matched = projectFolders.find(
+              (folder) => sidebarFolderRowId(folder.group.projectKey) === folderId,
+            );
+            if (matched) return matched;
+          }
+        }
+        if (routeRowThreadKey) {
+          const matchedByThread = projectFolders.find(
+            (folder) =>
+              folder.threads.some((thread) => threadShellKey(thread) === routeRowThreadKey) ||
+              folder.hiddenThreads.some((thread) => threadShellKey(thread) === routeRowThreadKey),
+          );
+          if (matchedByThread) return matchedByThread;
+        }
+        return null;
+      };
       if (capture && command === "sidebar.searchProjects") {
         event.preventDefault();
         event.stopPropagation();
@@ -3106,6 +3187,66 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         if (isMobile) setOpenMobile(true);
         suppressNextScopeChangeRef.current = false;
         dispatchProjectScopeMenu({ type: "open-changed", open: true });
+        return;
+      }
+      if (capture && command === "sidebar.focus") {
+        if (hasOpenModalLayer()) return;
+        event.preventDefault();
+        event.stopPropagation();
+        revealSidebarAndFocus();
+        return;
+      }
+      if (capture && (command === "sidebar.previousProject" || command === "sidebar.nextProject")) {
+        if (hasOpenModalLayer() || !projectFolders || projectFolders.length === 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const currentFolder = resolveTargetProjectFolder();
+        const currentIndex = currentFolder ? projectFolders.indexOf(currentFolder) : -1;
+        const step = command === "sidebar.previousProject" ? -1 : 1;
+        const nextIndex =
+          currentIndex === -1
+            ? step === -1
+              ? projectFolders.length - 1
+              : 0
+            : (currentIndex + step + projectFolders.length) % projectFolders.length;
+        const targetFolder = projectFolders[nextIndex];
+        if (targetFolder) {
+          revealSidebarAndFocus(
+            `[data-sidebar-row="${CSS.escape(sidebarFolderRowId(targetFolder.group.projectKey))}"]`,
+          );
+        }
+        return;
+      }
+      if (capture && command === "sidebar.toggleProjectFolder") {
+        if (hasOpenModalLayer() || !projectFolders || projectFolders.length === 0) return;
+        const targetFolder = resolveTargetProjectFolder() ?? projectFolders[0];
+        if (!targetFolder) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setOpen(true);
+        if (isMobile) setOpenMobile(true);
+        toggleProjectFolder(targetFolder.group);
+        return;
+      }
+      if (capture && command === "sidebar.toggleProjectFolderShowMore") {
+        if (hasOpenModalLayer() || !projectFolders || projectFolders.length === 0) return;
+        const focusedOrRoute = resolveTargetProjectFolder();
+        const targetFolder =
+          (focusedOrRoute && (focusedOrRoute.hiddenThreads.length > 0 || focusedOrRoute.canShowLess)
+            ? focusedOrRoute
+            : null) ??
+          projectFolders.find((folder) => folder.hiddenThreads.length > 0 || folder.canShowLess) ??
+          null;
+        if (!targetFolder) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setOpen(true);
+        if (isMobile) setOpenMobile(true);
+        if (targetFolder.collapsed) {
+          expandProjectFolderShowAll(targetFolder.group);
+        } else {
+          toggleProjectFolderShowAll(targetFolder.group.projectKey);
+        }
         return;
       }
       const navigateToRowKey = (targetRowKey: string | null) => {
@@ -3126,14 +3267,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       const jumpIndex = capture ? null : threadJumpIndexFromCommand(command ?? "");
       if (traversalDirection === null && jumpIndex === null) return;
       if (blockConfirmationShortcut(event)) return;
-      if (
-        Array.from(
-          document.querySelectorAll(
-            '[role="dialog"], [role="alertdialog"], [data-slot="menu-popup"]',
-          ),
-        ).some((layer) => layer.checkVisibility({ visibilityProperty: true }))
-      )
-        return;
+      if (hasOpenModalLayer()) return;
 
       if (traversalDirection !== null) {
         event.preventDefault();
@@ -3160,16 +3294,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     };
   }, [
     draftIdByRowKey,
+    expandProjectFolderShowAll,
     keybindings,
     isMobile,
+    projectFolders,
     setOpen,
     setOpenMobile,
     navigateToDraft,
     navigateToThread,
     orderedRowKeys,
     routeRowKey,
+    routeRowThreadKey,
     routeThreadRef,
     threadByKey,
+    toggleProjectFolder,
+    toggleProjectFolderShowAll,
   ]);
 
   const showJumpHints = useThreadJumpHintsVisible(keybindings, routeThreadRef);
@@ -3814,6 +3953,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                   type="button"
                                   data-sidebar-row={`${folderRow}:more`}
                                   data-sidebar-parent={folderRow}
+                                  aria-expanded={!showMore}
                                   onClick={() =>
                                     toggleProjectFolderShowAll(folder.group.projectKey)
                                   }
@@ -3957,6 +4097,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         type="button"
                         data-sidebar-row="settled:more"
                         data-sidebar-parent="shelf:settled"
+                        aria-expanded={false}
                         aria-disabled={olderSettledShelf.loading}
                         onClick={() => {
                           if (olderSettledShelf.loading) return;

@@ -57,7 +57,12 @@ type WhenToken =
 
 export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+b", command: "sidebar.toggle" },
+  { key: "mod+alt+s", command: "sidebar.focus", when: "!terminalFocus" },
   { key: "mod+shift+p", command: "sidebar.searchProjects", when: "!terminalFocus" },
+  { key: "mod+alt+arrowup", command: "sidebar.previousProject", when: "!terminalFocus" },
+  { key: "mod+alt+arrowdown", command: "sidebar.nextProject", when: "!terminalFocus" },
+  { key: "mod+alt+f", command: "sidebar.toggleProjectFolder", when: "!terminalFocus" },
+  { key: "mod+alt+m", command: "sidebar.toggleProjectFolderShowMore", when: "!terminalFocus" },
   { key: "mod+alt+arrowleft", command: "chat.focusMain", when: "!terminalFocus" },
   { key: "mod+alt+arrowright", command: "chat.focusSide", when: "!terminalFocus" },
   { key: "f6", command: "workspace.focusNext" },

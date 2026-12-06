@@ -97,6 +97,29 @@ it("resolves shifted project search and limits shifted panel navigation to panel
   }
 });
 
+it("resolves sidebar focus, project navigation, folder toggle, and show-more shortcuts outside terminals", () => {
+  for (const [key, command] of [
+    ["s", "sidebar.focus"],
+    ["ArrowUp", "sidebar.previousProject"],
+    ["ArrowDown", "sidebar.nextProject"],
+    ["f", "sidebar.toggleProjectFolder"],
+    ["m", "sidebar.toggleProjectFolderShowMore"],
+  ] as const) {
+    const chord = event({ key, metaKey: true, altKey: true });
+    assert.equal(
+      resolveShortcutCommand(chord, DEFAULT_RESOLVED_KEYBINDINGS, { platform: "MacIntel" }),
+      command,
+    );
+    assert.equal(
+      resolveShortcutCommand(chord, DEFAULT_RESOLVED_KEYBINDINGS, {
+        platform: "MacIntel",
+        context: { terminalFocus: true },
+      }),
+      null,
+    );
+  }
+});
+
 it("deletes threads only with the shifted shortcut outside terminals and the right panel", () => {
   const chord = event({ key: "Backspace", metaKey: true, shiftKey: true });
   for (const context of [{}, { terminalFocus: true }, { rightPanelFocus: true }]) {

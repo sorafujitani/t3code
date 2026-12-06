@@ -555,6 +555,17 @@ const LATE_COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "view.reopenClosed": msg("Reopen Closed Tab"),
   "preview.focusUrl": msg("Preview: Focus URL"),
   "preview.find": msg("Preview: Find on Page"),
+  "chat.focusMain": msg("Chat: Focus Main"),
+  "chat.focusSide": msg("Chat: Focus Side"),
+  "sidebar.focus": msg("Sidebar: Focus"),
+  "sidebar.searchProjects": msg("Sidebar: Search Projects"),
+  "sidebar.previousProject": msg("Sidebar: Previous Project"),
+  "sidebar.nextProject": msg("Sidebar: Next Project"),
+  "sidebar.toggleProjectFolder": msg("Sidebar: Toggle Project Folder"),
+  "sidebar.toggleProjectFolderShowMore": msg("Sidebar: Toggle Project Show More"),
+  "sideChat.previous": msg("Side Chat: Previous"),
+  "sideChat.next": msg("Side Chat: Next"),
+  "thread.delete": msg("Thread: Delete"),
 };
 
 export function commandLabel(command: KeybindingCommand, resolve: MessageResolver = m): string {
