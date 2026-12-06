@@ -78,4 +78,32 @@ describe("clientPersistenceStorage", () => {
     expect(readBrowserClientSettings()).toEqual(settings);
     expect(write).not.toHaveBeenCalled();
   });
+
+  it("upgrades legacy unconfigured boringSidebarEnabled=false to project folder mode", async () => {
+    const testWindow = getTestWindow();
+    testWindow.localStorage.setItem(
+      "t3code:client-settings:v1",
+      JSON.stringify({ boringSidebarEnabled: false }),
+    );
+    const { readBrowserClientSettings } = await import("./clientPersistenceStorage");
+
+    expect(readBrowserClientSettings()).toMatchObject({
+      boringSidebarEnabled: true,
+      boringSidebarConfiguredByUser: false,
+    });
+  });
+
+  it("preserves explicit opt-out from project folder mode", async () => {
+    const testWindow = getTestWindow();
+    testWindow.localStorage.setItem(
+      "t3code:client-settings:v1",
+      JSON.stringify({ boringSidebarEnabled: false, boringSidebarConfiguredByUser: true }),
+    );
+    const { readBrowserClientSettings } = await import("./clientPersistenceStorage");
+
+    expect(readBrowserClientSettings()).toMatchObject({
+      boringSidebarEnabled: false,
+      boringSidebarConfiguredByUser: true,
+    });
+  });
 });

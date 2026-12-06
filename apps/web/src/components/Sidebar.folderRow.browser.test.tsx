@@ -58,3 +58,45 @@ it("offers snooze on an active thread row inside a boring sidebar folder", async
     expect(row.getByRole("button", { name }).element().getBoundingClientRect().height).toBe(24);
   }
 });
+
+it("nests threads and Show more inside collapsible project directories by default", async () => {
+  await page.viewport(1400, 900);
+  const threads = Array.from({ length: 7 }, (_, index) =>
+    threadWithHistory(`nested-${index + 1}`, 1),
+  );
+  using _environment = installFakeEnvironment(threads);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(createMemoryHistory({ initialEntries: ["/"] }));
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+
+  const folderItem = page.getByTestId("sidebar-project-folder");
+  const folderButton = folderItem.getByRole("button", { name: /^render/ });
+  await expect.element(folderButton).toHaveAttribute("aria-expanded", "true");
+
+  const firstRow = page.getByTestId("sidebar-row-folder").first();
+  await expect.element(firstRow).toBeVisible();
+  const showMore = page.getByRole("button", { name: "Show 1 more" });
+  await expect.element(showMore).toBeVisible();
+
+  const headerRect = folderButton.element().getBoundingClientRect();
+  const threadRect = firstRow.element().getBoundingClientRect();
+  const showMoreRect = showMore.element().getBoundingClientRect();
+  expect(firstRow.element().closest("li")).toHaveAttribute("data-sidebar-folder-child", "");
+  expect(showMore.element().closest("li")).toHaveAttribute("data-sidebar-folder-child", "");
+  expect(threadRect.left - headerRect.left).toBe(24);
+  expect(showMoreRect.left - headerRect.left).toBe(24);
+
+  folderButton.element().focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(folderButton).toHaveAttribute("aria-expanded", "false");
+  await expect.element(folderButton.getByText("7", { exact: true })).toBeVisible();
+  await expect.element(firstRow).not.toBeInTheDocument();
+
+  await userEvent.keyboard("{Enter}");
+  await expect.element(folderButton).toHaveAttribute("aria-expanded", "true");
+  await expect.element(page.getByTestId("sidebar-row-folder").first()).toBeVisible();
+});

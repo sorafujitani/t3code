@@ -288,6 +288,7 @@ import {
   useSidebarDrafts,
 } from "./sidebar/SidebarDraftBlock";
 import {
+  SIDEBAR_FOLDER_CHILD_TREE_CLASS_NAME,
   SidebarProjectFolderHeader,
   sidebarFolderRowId,
 } from "./sidebar/SidebarProjectFolderHeader";
@@ -3806,7 +3807,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             items.push(
                               <li
                                 key={`project-folder-more:${folder.group.projectKey}`}
-                                className="list-none"
+                                data-sidebar-folder-child=""
+                                className={cn("list-none", SIDEBAR_FOLDER_CHILD_TREE_CLASS_NAME)}
                               >
                                 <button
                                   type="button"
