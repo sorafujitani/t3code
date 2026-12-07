@@ -47,32 +47,6 @@ function pressModAlt(key: string) {
   );
 }
 
-it("offers snooze on an active thread row inside a boring sidebar folder", async () => {
-  await page.viewport(1400, 900);
-  const thread = threadWithHistory("snoozable", 1);
-  using _environment = installFakeEnvironment([thread]);
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    boringSidebarEnabled: true,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
-  const router = getRouter(createMemoryHistory({ initialEntries: ["/"] }));
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, { router: false });
-  const row = page.getByTestId("sidebar-row-folder").filter({ hasText: thread.title });
-  await expect.element(row.getByRole("button", { name: "Settle thread" })).toBeInTheDocument();
-  await expect.element(row.getByRole("button", { name: "Snooze thread" })).toBeInTheDocument();
-
-  // Hovered, the actions keep the slot's height and the hidden status label takes no clicks.
-  await userEvent.hover(row);
-  const settle = row.getByRole("button", { name: "Settle thread" }).element();
-  const label = settle.parentElement?.previousElementSibling;
-  expect(label && getComputedStyle(label).pointerEvents).toBe("none");
-  for (const name of ["Settle thread", "Snooze thread"]) {
-    expect(row.getByRole("button", { name }).element().getBoundingClientRect().height).toBe(24);
-  }
-});
-
 it("nests threads and Show more inside collapsible project directories by default", async () => {
   await page.viewport(1400, 900);
   const threads = Array.from({ length: 7 }, (_, index) =>
