@@ -234,6 +234,12 @@ const LATE_DEFAULT_KEYBINDINGS: ReadonlyArray<{
       when: "!terminalFocus && !rightPanelFocus",
     },
   },
+  {
+    id: "pullRequest.open:mod+shift+o-v1",
+    replace: true,
+    alongside: { key: "mod+shift+o", command: "chat.new", when: "!terminalFocus" },
+    rule: { key: "mod+shift+o", command: "pullRequest.open", when: "!terminalFocus" },
+  },
 ];
 
 function keybindingShortcutContext(rule: KeybindingRule): string | null {
@@ -624,12 +630,20 @@ const make = Effect.gen(function* () {
         yield* Cache.invalidate(resolvedConfigCache, resolvedConfigCacheKey);
         return;
       }
-      const customConfig = runtimeConfig.keybindings.map(
-        (entry) =>
-          pendingLateDefaults.find(
-            (late) => late.replace && isSameKeybindingRule(entry, late.alongside),
-          )?.rule ?? entry,
-      );
+      const customConfig = runtimeConfig.keybindings.map((entry) => {
+        let current = entry;
+        for (const late of pendingLateDefaults) {
+          if (
+            late.replace &&
+            isSameKeybindingRule(current, late.alongside) &&
+            (late.alongside.command === late.rule.command ||
+              !runtimeConfig.keybindings.some((item) => item.command === late.rule.command))
+          ) {
+            current = late.rule;
+          }
+        }
+        return current;
+      });
       const replacedDefaults = customConfig.some(
         (entry, index) => entry !== runtimeConfig.keybindings[index],
       );

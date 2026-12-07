@@ -26,12 +26,13 @@ Configure whether `Enter` sends or requires `mod+Enter` in **Settings → Chat �
 
 In the model picker, use `Left`/`Shift+Tab` to move to the provider list, `Right` to return to search or move into effort levels, and `Up`/`Down`/`Enter` to select.
 
-## Copy pull request and thread references
+## Pull request and thread references
 
+- `mod+shift+o`: Opens the thread's pull request in your browser. With several, pick one from a list.
 - `mod+shift+c`: Copies the open PR's URL (or copies a thread chip link when no PR is open).
 - `mod+shift+k`: Copies the open PR's `#number`.
 
-Remap under **Copy Link or Thread** and **Copy Number** in **Settings → Keybindings**.
+Remap under **Open in Browser**, **Copy Link or Thread**, and **Copy Number** in **Settings → Keybindings**.
 
 ## Find
 

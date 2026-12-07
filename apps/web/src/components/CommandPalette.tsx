@@ -69,6 +69,7 @@ import {
   CheckIcon,
   ChevronRightIcon,
   CornerLeftUpIcon,
+  ExternalLinkIcon,
   FileSearchIcon,
   FolderGit2Icon,
   FolderIcon,
@@ -281,6 +282,8 @@ import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { Checkbox } from "./ui/checkbox";
 import { ProjectFilePicker } from "./files/ProjectFilePicker";
 import { openLinkPullRequestDialog } from "./pullRequest/LinkPullRequestDialog";
+import { triggerOpenThreadPullRequests } from "./pullRequest/OpenThreadPullRequestDialog";
+import { resolveThreadPullRequestsToOpen } from "./pullRequest/threadPullRequestPicker.logic";
 import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
 import { openUseInAnotherApp } from "./mcp/useInAnotherAppDialogStore";
@@ -589,6 +592,13 @@ function OpenCommandPaletteDialog(props: {
     if (activeThreadReferenceCopyTarget === null) return;
     await copyThreadReference(activeThreadReferenceCopyTarget);
   };
+  const activeThreadOpenPullRequests = !activeThread
+    ? []
+    : resolveThreadPullRequestsToOpen({
+        pullRequests: activeThread.pullRequests,
+        linkedPullRequest: activeThread.linkedPullRequest,
+        branchPullRequest: activeThread.branchPullRequest,
+      });
   // Exclude subagents, delegated tasks, side chats, workflow steps, and departed copies so opening a project lands on a top-level thread.
   const threads = filterSearchableThreads(useVisibleThreadShells());
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
@@ -1676,6 +1686,25 @@ function OpenCommandPaletteDialog(props: {
       icon: <LinkIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "thread.copyReference",
       run: copyActiveThreadReference,
+    });
+  }
+
+  if (activeThread) {
+    const threadRef = scopeThreadRef(activeThread.environmentId, activeThread.id);
+    actionItems.push({
+      kind: "action",
+      value: "action:open-thread-pull-request-external",
+      searchTerms: ["open", "pull request", "pr", "github", "browser", "external"],
+      title: gt`Open pull request in browser`,
+      disabled: activeThreadOpenPullRequests.length === 0,
+      icon: <ExternalLinkIcon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "pullRequest.open",
+      run: async () => {
+        triggerOpenThreadPullRequests({
+          threadKey: scopedThreadKey(threadRef),
+          pullRequests: activeThreadOpenPullRequests,
+        });
+      },
     });
   }
 
@@ -3044,6 +3073,17 @@ function OpenCommandPaletteDialog(props: {
       if (activeThreadReferenceCopyTarget === null) return;
       setOpen(false);
       void copyActiveThreadReference();
+      return;
+    }
+    if (command === "pullRequest.open") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!activeThread) return;
+      setOpen(false);
+      triggerOpenThreadPullRequests({
+        threadKey: scopedThreadKey(scopeThreadRef(activeThread.environmentId, activeThread.id)),
+        pullRequests: activeThreadOpenPullRequests,
+      });
       return;
     }
     // ChatView ignores shortcuts while the palette is open, so intercept find here.

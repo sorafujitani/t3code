@@ -228,6 +228,11 @@ import {
 } from "../previewMiniPlayerStore";
 import { threadPullRequestPanelTarget } from "./pullRequest/pullRequestDetail.logic";
 import { LinkPullRequestDialogHost } from "./pullRequest/LinkPullRequestDialog";
+import {
+  OpenThreadPullRequestDialogHost,
+  triggerOpenThreadPullRequests,
+} from "./pullRequest/OpenThreadPullRequestDialog";
+import { resolveThreadPullRequestsToOpen } from "./pullRequest/threadPullRequestPicker.logic";
 import { GuestPendingMessages } from "./chat/GuestShareControls";
 import {
   ThreadHandoffFollower,
@@ -241,6 +246,8 @@ import { isEditableFocused } from "../lib/editableFocus";
 import { hasPresentedActiveVoiceInput } from "../speech/voiceInputSession";
 import { DEFAULT_RESOLVED_KEYBINDINGS, isMacPlatform } from "@t3tools/shared/keybindings";
 import { effectiveShortcutsForCommand, shortcutLabelForCommand } from "../keybindings";
+import { isCommandPaletteOpen } from "../commandPaletteBus";
+import { registerCommands } from "../shortcuts/dispatcher";
 import { cn } from "~/lib/utils";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import { toastManager } from "./ui/toast";
@@ -2689,6 +2696,18 @@ export default function ChatView(props: ChatViewProps) {
     if (activeThreadReferenceCopyTarget === null) return;
     void copyThreadReference(activeThreadReferenceCopyTarget);
   };
+  const openActiveThreadPullRequestStable = useStableCallback(() => {
+    const pullRequests = resolveThreadPullRequestsToOpen({
+      pullRequests: (activeThreadShell ?? activeThread)?.pullRequests,
+      linkedPullRequest: linkedThreadPullRequest,
+      branchPullRequest: activeThreadShell?.branchPullRequest ?? activeThread?.branchPullRequest,
+      gitStatusPr: gitStatusQuery.data?.pr,
+    });
+    triggerOpenThreadPullRequests({
+      threadKey: activeThreadKey,
+      pullRequests,
+    });
+  });
   const pullRequestPanelTarget = activeThread
     ? threadPullRequestPanelTarget({
         projectId: activeThread.projectId,
@@ -3136,6 +3155,10 @@ export default function ChatView(props: ChatViewProps) {
       "thread.copyReference": ({ event }) => {
         if (!event.repeat) copyActiveThreadReference();
       },
+      "pullRequest.open": ({ event }) => {
+        if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return false;
+        if (!event.repeat) openActiveThreadPullRequestStable();
+      },
       "chat.find": () => {
         if (!isServerThread || serverConfig?.threadFind !== true || activeThreadKey === null)
           return false;
@@ -3199,6 +3222,36 @@ export default function ChatView(props: ChatViewProps) {
     toggleRightPanelStable,
     toggleRightPanelMaximizedStable,
     closeActiveRightPanelSurfaceStable,
+  ]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lets pullRequest.open work while focus is inside a side chat pane
+  useEffect(() => {
+    if (embedded || activeThreadId === null || backgroundThread) return;
+    return registerCommands(
+      {
+        "pullRequest.open": (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!event.repeat) openActiveThreadPullRequestStable();
+        },
+      },
+      {
+        capture: true,
+        keybindings: () => keybindings,
+        when: (event) =>
+          !isCommandPaletteOpen() &&
+          isInSideChatPane(event.target) &&
+          !document.querySelector('[role="dialog"], [role="alertdialog"]'),
+        context: () => getShortcutContextStable(document.activeElement),
+      },
+    );
+  }, [
+    activeThreadId,
+    backgroundThread,
+    embedded,
+    getShortcutContextStable,
+    keybindings,
+    openActiveThreadPullRequestStable,
   ]);
 
   usePasteToFocusComposer(embedded ? null : activeThreadId, composerRef);
@@ -4623,6 +4676,7 @@ export default function ChatView(props: ChatViewProps) {
       />
       {embedded ? null : <LinkPullRequestDialogHost />}
       {embedded || backgroundThread ? null : <ThreadHandoffFollower shell={activeThreadShell} />}
+      {embedded ? null : <OpenThreadPullRequestDialogHost />}
       <ThreadVisitWatermark threadRef={routeThreadRef} />
       <ExpandedImageDialogHost
         threadKey={routeThreadKey}

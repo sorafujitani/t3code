@@ -67,6 +67,18 @@ it("resolves shifted project search and limits shifted panel navigation to panel
     ),
     "sidebar.searchProjects",
   );
+  const openPullRequest = event({ key: "o", metaKey: true, shiftKey: true });
+  assert.equal(
+    resolveShortcutCommand(openPullRequest, DEFAULT_RESOLVED_KEYBINDINGS, options),
+    "pullRequest.open",
+  );
+  assert.equal(
+    resolveShortcutCommand(openPullRequest, DEFAULT_RESOLVED_KEYBINDINGS, {
+      ...options,
+      context: { terminalFocus: true },
+    }),
+    null,
+  );
   for (const [key, command, threadCommand, terminalCommand, arrowKey] of [
     ["[", "sideChat.previous", "thread.previous", "terminal.previous", "ArrowLeft"],
     ["]", "sideChat.next", "thread.next", "terminal.next", "ArrowRight"],
@@ -531,6 +543,29 @@ describe("resolveChatShortcutCommand", () => {
 });
 
 describe("resolveShortcutCommand", () => {
+  it("matches bracket shortcuts by the typed bracket on JIS keyboards", () => {
+    // JIS types [ and ] on the keys US calls BracketRight and Backslash.
+    for (const [key, code, shiftKey, context, command] of [
+      ["[", "BracketRight", false, {}, "navigation.back"],
+      ["]", "Backslash", false, {}, "navigation.forward"],
+      ["{", "BracketRight", true, {}, "thread.previous"],
+      ["}", "Backslash", true, {}, "thread.next"],
+      ["{", "BracketRight", true, { rightPanelFocus: true }, "sideChat.previous"],
+      // Japanese input types full-width brackets on the same keys.
+      ["「", "BracketRight", true, {}, "thread.previous"],
+      ["」", "Backslash", true, { rightPanelFocus: true }, "sideChat.next"],
+    ] as const) {
+      assert.strictEqual(
+        resolveShortcutCommand(
+          event({ key, code, metaKey: true, shiftKey }),
+          DEFAULT_RESOLVED_KEYBINDINGS,
+          { platform: "MacIntel", context },
+        ),
+        command,
+      );
+    }
+  });
+
   it("matches punctuation shortcuts by physical key across keyboard layouts", () => {
     const keybindings = compile([
       { shortcut: modShortcut("'", { shiftKey: true }), command: "diff.toggle" },
