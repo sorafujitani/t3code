@@ -318,6 +318,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       command: "thread.previous",
       when: undefined,
       addedWhen: "!modelPickerOpen",
+      migratedWhen: "!rightPanelFocus",
     },
     {
       key: "mod+shift+]",
@@ -325,10 +326,18 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       command: "thread.next",
       when: undefined,
       addedWhen: "!modelPickerOpen",
+      migratedWhen: "!rightPanelFocus",
+    },
+    {
+      key: "mod+shift+backspace",
+      addedKey: "mod+shift+d",
+      command: "thread.delete",
+      when: "!terminalFocus && !rightPanelFocus",
+      addedWhen: "!terminalFocus && !rightPanelFocus",
     },
   ] as const)(
     "adds a late default to $command once",
-    ({ key, addedKey, command, when, addedWhen }) =>
+    ({ key, addedKey, command, when, addedWhen, ...row }) =>
       Effect.gen(function* () {
         const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
         const keybindings = yield* Keybindings.Keybindings;
@@ -338,9 +347,10 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
         );
         yield* writeKeybindingsConfig(keybindingsConfigPath, [existing]);
         yield* keybindings.syncDefaultKeybindingsOnStartup;
+        const migratedWhen = "migratedWhen" in row ? row.migratedWhen : when;
         assert.deepStrictEqual(yield* rulesForCommand, [
           { key: addedKey, command, when: addedWhen },
-          existing,
+          { key, command, ...(migratedWhen === undefined ? {} : { when: migratedWhen }) },
         ]);
         yield* writeKeybindingsConfig(keybindingsConfigPath, [existing]);
         yield* keybindings.syncDefaultKeybindingsOnStartup;
@@ -360,7 +370,9 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
           command: "sideChat.previous",
           when: "rightPanelOpen && !terminalFocus",
         },
+        { key: "mod+shift+arrowright", command: "sideChat.next", when: "rightPanelFocus" },
         { key: "mod+alt+9", command: "sideChat.next" },
+        { key: "mod+shift+d", command: "composer.dictation", when: "!terminalFocus" },
       ]);
       yield* service.syncDefaultKeybindingsOnStartup;
       const rules = yield* readKeybindingsConfig(keybindingsConfigPath);
@@ -374,11 +386,28 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       );
       assert.deepStrictEqual(
         rules.filter((r) => r.command === "sideChat.previous"),
-        [{ key: "mod+shift+arrowleft", command: "sideChat.previous", when: "rightPanelFocus" }],
+        [
+          {
+            key: "mod+shift+[",
+            command: "sideChat.previous",
+            when: "rightPanelFocus && !terminalFocus",
+          },
+        ],
       );
       assert.deepStrictEqual(
         rules.filter((r) => r.command === "sideChat.next"),
-        [{ key: "mod+alt+9", command: "sideChat.next" }],
+        [
+          {
+            key: "mod+shift+]",
+            command: "sideChat.next",
+            when: "rightPanelFocus && !terminalFocus",
+          },
+          { key: "mod+alt+9", command: "sideChat.next" },
+        ],
+      );
+      assert.deepStrictEqual(
+        rules.filter((r) => r.command === "composer.dictation"),
+        [{ key: "mod+alt+d", command: "composer.dictation", when: "!terminalFocus" }],
       );
       yield* service.syncDefaultKeybindingsOnStartup;
       assert.deepStrictEqual(yield* readKeybindingsConfig(keybindingsConfigPath), rules);

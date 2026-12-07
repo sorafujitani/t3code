@@ -46,7 +46,9 @@ While enabled, Active is sorted by most recent return (manual reordering is paus
 
 ### Group threads by project
 
-Enabled by default (**Settings → Labs → Boring sidebar (group by project)**, per device) on web/desktop to group active threads into collapsible project directories. Pinned threads stay above; Snoozed and Settled stay below. In this mode, the Working section and sidebar drag-reordering are disabled (dragging a thread onto the composer still works). Turn the setting off to return to the flat thread list.
+Enabled by default (**Settings → Labs → Boring sidebar (group by project)**, per device) on web/desktop to group active threads into collapsible project directories. Pinned threads stay above; Snoozed and Settled stay below. In this mode, the Working section and thread drag-reordering are disabled (dragging a thread onto the composer still works). Turn the setting off to return to the flat thread list.
+
+- **Reorder projects** (web/desktop): Drag a project's header onto another project. To move several at once, select their headers with `mod`-click or `Shift`-click first (`Esc` clears the selection), then drag one of them. This switches **Settings → Project order** to **Manual**, starting from the order you saw. `Esc` cancels the drag.
 
 - **Global shortcuts** (customizable in **Settings → Keybindings**): `mod+alt+s` focuses the sidebar tree, `mod+alt+arrowup` / `mod+alt+arrowdown` move between projects, `mod+alt+f` expands or collapses the active/focused project folder, and `mod+alt+m` toggles its **Show more / Show less** list.
 - **In-sidebar tree navigation**: use `↑` / `↓` (or `j` / `k`) to move across projects, threads, and **Show more**, `[` / `]` to jump between projects, `→` / `←` (or `l` / `h`) to expand/collapse folders and **Show more** or move between parent and children, and `Enter` / `Space` to open threads or toggle folders and **Show more**.

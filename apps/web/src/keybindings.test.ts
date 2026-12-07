@@ -68,9 +68,9 @@ it("resolves shifted project search and limits shifted panel navigation to panel
     ),
     "sidebar.searchProjects",
   );
-  for (const [key, command] of [
-    ["ArrowLeft", "sideChat.previous"],
-    ["ArrowRight", "sideChat.next"],
+  for (const [key, command, threadCommand, terminalCommand, arrowKey] of [
+    ["[", "sideChat.previous", "thread.previous", "terminal.previous", "ArrowLeft"],
+    ["]", "sideChat.next", "thread.next", "terminal.next", "ArrowRight"],
   ] as const) {
     const chord = event({ key, metaKey: true, shiftKey: true });
     assert.equal(
@@ -78,20 +78,28 @@ it("resolves shifted project search and limits shifted panel navigation to panel
         ...options,
         context: { rightPanelOpen: true, rightPanelFocus: false },
       }),
-      null,
+      threadCommand,
+    );
+    assert.equal(
+      resolveShortcutCommand(chord, DEFAULT_RESOLVED_KEYBINDINGS, {
+        ...options,
+        context: { rightPanelFocus: true },
+      }),
+      command,
     );
     assert.equal(
       resolveShortcutCommand(chord, DEFAULT_RESOLVED_KEYBINDINGS, {
         ...options,
         context: { rightPanelFocus: true, terminalFocus: true },
       }),
-      command,
+      terminalCommand,
     );
     assert.equal(
-      resolveShortcutCommand(event({ key, metaKey: true }), DEFAULT_RESOLVED_KEYBINDINGS, {
-        ...options,
-        context: { rightPanelFocus: true },
-      }),
+      resolveShortcutCommand(
+        event({ key: arrowKey, metaKey: true, shiftKey: true }),
+        DEFAULT_RESOLVED_KEYBINDINGS,
+        { ...options, context: { rightPanelFocus: true } },
+      ),
       null,
     );
   }
@@ -1111,13 +1119,28 @@ describe("isSidebarToggleShortcut", () => {
 });
 
 describe("composer and pull request shortcuts", () => {
-  it("uses the dictation chord outside the terminal and preserves terminal split", () => {
+  it("deletes threads and dictates outside the terminal and preserves terminal split", () => {
     const chord = event({ key: "d", ctrlKey: true, shiftKey: true });
     assert.strictEqual(
       resolveShortcutCommand(chord, DEFAULT_RESOLVED_KEYBINDINGS, {
         platform: "Linux",
         context: { terminalFocus: false },
       }),
+      "thread.delete",
+    );
+    assert.strictEqual(
+      resolveShortcutCommand(chord, DEFAULT_RESOLVED_KEYBINDINGS, {
+        platform: "Linux",
+        context: { rightPanelFocus: true },
+      }),
+      null,
+    );
+    assert.strictEqual(
+      resolveShortcutCommand(
+        event({ key: "d", ctrlKey: true, altKey: true }),
+        DEFAULT_RESOLVED_KEYBINDINGS,
+        { platform: "Linux", context: { terminalFocus: false } },
+      ),
       "composer.dictation",
     );
     assert.strictEqual(

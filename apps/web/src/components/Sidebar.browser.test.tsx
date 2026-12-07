@@ -195,6 +195,12 @@ it.each([false, true])(
     vi.mocked(useProjects).mockReturnValue(projects);
     const threads = [
       makeThreadFixture({
+        id: ThreadId.make("oldest"),
+        environmentId: EnvironmentId.make("local"),
+        projectId: ProjectId.make("idle"),
+        latestUserMessageAt: "2025-12-31T00:00:00.000Z",
+      }),
+      makeThreadFixture({
         id: ThreadId.make("older"),
         environmentId: EnvironmentId.make("local"),
         projectId: ProjectId.make("idle"),
@@ -249,7 +255,7 @@ it.each([false, true])(
     await userEvent.click(screen.getByRole("textbox", { name: "Message" }));
     const editor = screen.getByRole("textbox", { name: "Message" }).element();
     for (const [key, threadId] of [
-      ["ArrowUp", "older"],
+      ["ArrowUp", "oldest"],
       ["ArrowDown", "newer"],
       ["ArrowDown", "older"],
       ["ArrowUp", "newer"],
@@ -272,6 +278,21 @@ it.each([false, true])(
       expect(document.activeElement).toBe(editor);
       expect(window.getSelection()?.isCollapsed).toBe(true);
     }
+    // A held chord repeats faster than the route updates.
+    for (const repeat of [false, true]) {
+      editor.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowDown",
+          code: "ArrowDown",
+          metaKey: true,
+          shiftKey: true,
+          repeat,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    }
+    await vi.waitFor(() => expect(screen.router?.state.location.pathname).toBe("/local/oldest"));
     if (retainedPopover) {
       await screen.router!.navigate({
         to: "/$environmentId/$threadId",

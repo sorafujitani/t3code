@@ -10,7 +10,7 @@ To free a default shortcut, choose **Unassign** from its row menu (**Reset to de
 
 | Action                      | Default           | Notes                                                              |
 | --------------------------- | ----------------- | ------------------------------------------------------------------ |
-| Start / finish dictation    | `mod+shift+d`     | `Esc` discards. See [Voice input](./voice-input.md).               |
+| Start / finish dictation    | `mod+alt+d`       | `Esc` discards. See [Voice input](./voice-input.md).               |
 | Opposite queue/steer action | `mod+Enter`       | Uses the non-default follow-up behavior while a turn runs.         |
 | Start thread in background  | `mod+Alt+Enter`   | Also `mod+Enter` in a new thread; opens a fresh draft immediately. |
 | Send first queued message   | `mod+Shift+Enter` | Steers if running, or starts a turn if stopped.                    |
@@ -84,6 +84,8 @@ The last matching rule in `keybindings.json` wins, even across different command
 - `thread.regenerateTitle`: Regenerates the focused thread's title (unbound by default).
 - `thread.undo` (`mod+z`): Undoes recent sidebar actions (unpin, settle, snooze, archive, discard draft) within 5 seconds, including consecutive actions of the same kind.
 - `navigation.back` (`mod+[`) / `navigation.forward` (`mod+]`): Moves through visited pages.
+- `thread.delete` (`mod+shift+d` or `mod+shift+backspace`): Deletes the current thread after confirmation.
+- `mod+shift+[` / `mod+shift+]`: Switches threads (`thread.previous` / `thread.next`), or right-panel tabs (`sideChat.previous` / `sideChat.next`) while the right panel has focus.
 - `chat.new` / `chat.newLocal` / `chat.newWithoutProject` (`mod+alt+n`): Start new threads using your [new-thread defaults](./thread-sidebar.md#start-a-thread) or [without a project](./thread-sidebar.md#start-without-a-project).
 
 ## Reserved and platform shortcuts
