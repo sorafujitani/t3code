@@ -158,6 +158,10 @@ import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { ThreadDetailsIssueRows } from "../chat/ThreadDetailsIssueRows";
 import { IssueGlyph, issueStatePresentation } from "../issue/issuePresentation";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
+import {
+  SIDEBAR_FOLDER_CHILD_INDENT_CLASS_NAME,
+  SIDEBAR_FOLDER_CHILD_TREE_CLASS_NAME,
+} from "./SidebarProjectFolderHeader";
 
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
 // status and auth on every provider; leaving those out keeps each
@@ -1727,11 +1731,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     return (
       <li
         data-thread-item={threadKey}
+        data-sidebar-folder-child={inFolder ? "" : undefined}
         {...sortableRootProps}
         {...(fileDropHandlers ?? {})}
         className={cn(
           "list-none [content-visibility:auto] [contain-intrinsic-size:auto_--spacing(9)]",
           metaLine !== null && multiline && "[contain-intrinsic-size:auto_--spacing(13.5)]",
+          inFolder &&
+            (sortable?.isDragging
+              ? SIDEBAR_FOLDER_CHILD_INDENT_CLASS_NAME
+              : SIDEBAR_FOLDER_CHILD_TREE_CLASS_NAME),
           sortable?.isDragging && "relative z-20",
         )}
       >
@@ -1754,8 +1763,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 multiline
                   ? "flex flex-col justify-center px-2.5 py-1.5"
                   : "flex h-9 items-center gap-2.5 px-2.5",
-                // Lines titles up with the folder name, past its chevron and icon.
-                inFolder && "ps-9",
               )}
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}

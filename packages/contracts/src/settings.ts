@@ -552,7 +552,13 @@ export const ClientSettingsSchema = Schema.Struct({
   ),
   proactivePanelsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   showSkillsInSlashMenu: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  boringSidebarEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  boringSidebarEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  // Whether `boringSidebarEnabled` reflects an explicit choice in Settings.
+  // Client settings persist as a whole blob, so existing profiles stored
+  // `boringSidebarEnabled: false` before project folders became the default.
+  boringSidebarConfiguredByUser: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(false)),
+  ),
   boringSidebarMultilineRows: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
@@ -2222,6 +2228,7 @@ export const ClientSettingsPatch = Schema.Struct({
   proactivePanelsEnabled: Schema.optionalKey(Schema.Boolean),
   showSkillsInSlashMenu: Schema.optionalKey(Schema.Boolean),
   boringSidebarEnabled: Schema.optionalKey(Schema.Boolean),
+  boringSidebarConfiguredByUser: Schema.optionalKey(Schema.Boolean),
   boringSidebarMultilineRows: Schema.optionalKey(Schema.Boolean),
   toolCallVisibility: Schema.optionalKey(ToolCallVisibility),
   screenReaderAnnouncements: Schema.optionalKey(ScreenReaderAnnouncements),
@@ -2261,3 +2268,16 @@ export const ClientSettingsPatch = Schema.Struct({
   mathRenderingEnabled: Schema.optionalKey(Schema.Boolean),
 });
 export type ClientSettingsPatch = typeof ClientSettingsPatch.Type;
+
+/**
+ * Upgrades persisted client settings written before collapsible project folders became
+ * the default. Whole-object persistence stored `boringSidebarEnabled: false` even when
+ * the user never touched the toggle; until `boringSidebarConfiguredByUser` is true, use
+ * the project-folder default.
+ */
+export function normalizePersistedClientSettings(settings: ClientSettings): ClientSettings {
+  if (!settings.boringSidebarConfiguredByUser && !settings.boringSidebarEnabled) {
+    return { ...settings, boringSidebarEnabled: true };
+  }
+  return settings;
+}
