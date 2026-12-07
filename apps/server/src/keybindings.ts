@@ -159,7 +159,11 @@ const LATE_DEFAULT_KEYBINDINGS: ReadonlyArray<{
       command: "sideChat.previous",
       when: "rightPanelOpen && !terminalFocus",
     },
-    rule: { key: "mod+shift+arrowleft", command: "sideChat.previous", when: "rightPanelFocus" },
+    rule: {
+      key: "mod+shift+[",
+      command: "sideChat.previous",
+      when: "rightPanelFocus && !terminalFocus",
+    },
   },
   {
     id: "sideChat.next:shift-navigation-v1",
@@ -169,7 +173,66 @@ const LATE_DEFAULT_KEYBINDINGS: ReadonlyArray<{
       command: "sideChat.next",
       when: "rightPanelOpen && !terminalFocus",
     },
-    rule: { key: "mod+shift+arrowright", command: "sideChat.next", when: "rightPanelFocus" },
+    rule: {
+      key: "mod+shift+]",
+      command: "sideChat.next",
+      when: "rightPanelFocus && !terminalFocus",
+    },
+  },
+  {
+    id: "sideChat.previous:bracket-navigation-v1",
+    replace: true,
+    alongside: {
+      key: "mod+shift+arrowleft",
+      command: "sideChat.previous",
+      when: "rightPanelFocus",
+    },
+    rule: {
+      key: "mod+shift+[",
+      command: "sideChat.previous",
+      when: "rightPanelFocus && !terminalFocus",
+    },
+  },
+  {
+    id: "sideChat.next:bracket-navigation-v1",
+    replace: true,
+    alongside: { key: "mod+shift+arrowright", command: "sideChat.next", when: "rightPanelFocus" },
+    rule: {
+      key: "mod+shift+]",
+      command: "sideChat.next",
+      when: "rightPanelFocus && !terminalFocus",
+    },
+  },
+  {
+    id: "thread.previous:bracket-outside-panel-v1",
+    replace: true,
+    alongside: { key: "mod+shift+[", command: "thread.previous" },
+    rule: { key: "mod+shift+[", command: "thread.previous", when: "!rightPanelFocus" },
+  },
+  {
+    id: "thread.next:bracket-outside-panel-v1",
+    replace: true,
+    alongside: { key: "mod+shift+]", command: "thread.next" },
+    rule: { key: "mod+shift+]", command: "thread.next", when: "!rightPanelFocus" },
+  },
+  {
+    id: "composer.dictation:mod+alt+d",
+    replace: true,
+    alongside: { key: "mod+shift+d", command: "composer.dictation", when: "!terminalFocus" },
+    rule: { key: "mod+alt+d", command: "composer.dictation", when: "!terminalFocus" },
+  },
+  {
+    id: "thread.delete:mod+shift+d",
+    alongside: {
+      key: "mod+shift+backspace",
+      command: "thread.delete",
+      when: "!terminalFocus && !rightPanelFocus",
+    },
+    rule: {
+      key: "mod+shift+d",
+      command: "thread.delete",
+      when: "!terminalFocus && !rightPanelFocus",
+    },
   },
 ];
 
@@ -599,7 +662,7 @@ const make = Effect.gen(function* () {
       for (const { alongside, rule, replace } of pendingLateDefaults) {
         if (
           !replace &&
-          customConfig.some((entry) => isSameKeybindingRule(entry, alongside)) &&
+          runtimeConfig.keybindings.some((entry) => isSameKeybindingRule(entry, alongside)) &&
           !customConfig.some(
             (entry) =>
               hasSameShortcutContext(entry, rule) ||
