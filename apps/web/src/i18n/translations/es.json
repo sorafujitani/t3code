@@ -23102,5 +23102,10 @@
   "383b61222104216c": "Sidebar: Toggle Project Show More",
   "1b22de0c4b0e29cb": "Chat lateral: anterior",
   "23afef5b545653c9": "Chat lateral: siguiente",
-  "f7574559e60a1c0c": "Hilo: eliminar"
+  "f7574559e60a1c0c": "Hilo: eliminar",
+  "30e5685f395a35b8": "Abrir pull request",
+  "42807aefefed20e6": "Abrir pull request en el navegador",
+  "6c813368ca31a36d": "No hay pull requests en este hilo",
+  "a902d7bac0a7f2a4": "Elige qué pull request de este hilo quieres abrir en el navegador.",
+  "c019bddf3551f1ea": "Pull request: abrir en el navegador"
 }

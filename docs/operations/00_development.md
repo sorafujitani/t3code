@@ -83,10 +83,10 @@ Run `vp run dist:desktop:artifact --help` for `--arch`, `--signed`, and `--keep-
 ### Install this checkout on macOS
 
 Run `vp run app-sync` to build this checkout and replace
-`/Applications/T3 Code (Beta).app`. The previous app is kept under
-`~/Library/Application Support/T3-local-build-backups/`. The local app has no
-automatic update feed. Quit and reopen T3 Code after the command finishes;
-the command does not restart the running app or change its conversation data.
+`/Applications/T3 Code (Beta).app` without keeping a backup of the previous app.
+The local app has no automatic update feed. Quit and reopen T3 Code after the
+command finishes; the command does not restart the running app or change its
+conversation data.
 
 ### Linux AppImage prerequisites
 
