@@ -474,7 +474,7 @@ function useSidebarThreads(input: {
   readonly departingThreadKey: string | null;
   // Set in boring mode: the project groups to fold active threads into, in order.
   readonly folderGroups: readonly SidebarProjectSnapshot[] | null;
-  // Keeps folders with no active threads, so a project the user filtered to or pinned can start one.
+  // Keeps folders with no active threads, so an unarchived or filtered-to project can start one.
   readonly keepEmptyFolders: (group: SidebarProjectSnapshot) => boolean;
 }) {
   const {
@@ -1486,8 +1486,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           [...scopeGroups, ...projectGroups.filter((project) => project.archived)]
         : scopedProjectGroups
       : null,
-    keepEmptyFolders: (group) =>
-      scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
+    keepEmptyFolders: (group) => scopedProjectGroups.length > 0 || !group.archived,
   });
 
   const setThreadGroups = useSetThreadGroups();
@@ -2419,7 +2418,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           { kind: "thread", key, section, group, ...(outline.collapsed ? { hidden: true } : {}) },
         ];
       });
-    // Boring mode keeps a pinned open project or one the user filtered to, so it can start a thread.
+    // Boring mode keeps unarchived projects and one the user filtered to, so each can start a thread.
     if (
       !hasProjectFolders &&
       pinnedThreads.length +
