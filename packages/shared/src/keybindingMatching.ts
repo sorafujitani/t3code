@@ -46,9 +46,14 @@ export const EVENT_CODE_SHORTCUT_KEYS: Readonly<Record<string, string>> = {
   Slash: "/",
 };
 
-// macOS US layout Option+letter glyphs (Option+P types "π"). Dead keys (E, I, N, U) are absent.
+// macOS US layout Option+letter glyphs (Option+P types "π"). Dead keys (E, I, N, U) report
+// "Dead" alone, but their spacing accent when Cmd is also held (Safari's Cmd+Option+E is "´").
 const US_MAC_OPTION_GLYPH_LETTERS: ReadonlyMap<string, string> = new Map([
   ["å", "a"],
+  ["´", "e"],
+  ["ˆ", "i"],
+  ["˜", "n"],
+  ["¨", "u"],
   ["∫", "b"],
   ["ç", "c"],
   ["∂", "d"],
@@ -149,6 +154,12 @@ export function duplicateSymbolLetterKey(
     return undefined;
   }
   return event.code?.match(/^Key([A-Z])$/)?.[1]?.toLowerCase();
+}
+
+// Shift+"[" types "{" (US, JIS, ABNT2); AltGr and unshifted (Programmer Dvorak) braces stay braces.
+export function shiftedBracketKey(event: Pick<ShortcutEventLike, "key" | "shiftKey" | "altKey">) {
+  if (!event.shiftKey || event.altKey) return undefined;
+  return event.key === "{" ? "[" : event.key === "}" ? "]" : undefined;
 }
 
 export function resolveEventKeys(
