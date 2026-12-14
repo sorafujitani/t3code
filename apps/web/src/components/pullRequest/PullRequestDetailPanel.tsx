@@ -628,10 +628,6 @@ export function PullRequestDetailPanel({
       node?.setAttribute("data-panel-focus-default", "");
       scrollerByTab.current.summary = node;
     },
-    checks: (node: HTMLElement | null) => {
-      node?.setAttribute("data-panel-focus-default", "");
-      scrollerByTab.current.checks = node;
-    },
     timeline: (node: HTMLElement | null) => {
       node?.setAttribute("data-panel-focus-default", "");
       scrollerByTab.current.timeline = node;
@@ -641,6 +637,9 @@ export function PullRequestDetailPanel({
       scrollerByTab.current.code = node;
     },
   }));
+  const setChecksScroller = useStableCallback((node: HTMLDivElement | null) => {
+    scrollerByTab.current.checks = node;
+  });
   const foldRef = useRef<HTMLDivElement | null>(null);
   const condensedRowRef = useRef<HTMLDivElement | null>(null);
   // Save the target before collapse: the browser may clamp scrollTop as the viewport grows,
@@ -2462,7 +2461,8 @@ export function PullRequestDetailPanel({
             {mountedTabs.has("checks") ? (
               <div
                 key={tabScopeKey}
-                ref={scrollerRefs.checks}
+                ref={setChecksScroller}
+                data-panel-focus-default
                 tabIndex={-1}
                 data-workspace-focus-default
                 className={cn(
