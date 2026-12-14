@@ -1126,15 +1126,18 @@ describe("samePullRequestReadExceptStamps", () => {
 });
 
 describe("shouldLoadPullRequestActivity", () => {
-  it("defers activity while viewing only the guide tab", () => {
-    expect(pullRequestTabUsesActivity("guide")).toBe(false);
-    expect(
-      shouldLoadPullRequestActivity({
-        activeTab: "guide",
-        mountedTabs: new Set(["guide"]),
-      }),
-    ).toBe(false);
-  });
+  it.each(["guide", "checks"] as const)(
+    "defers activity while viewing only the %s tab",
+    (activeTab) => {
+      expect(pullRequestTabUsesActivity(activeTab)).toBe(false);
+      expect(
+        shouldLoadPullRequestActivity({
+          activeTab,
+          mountedTabs: new Set([activeTab]),
+        }),
+      ).toBe(false);
+    },
+  );
 
   it("loads activity for tabs that render comments, commits, or threads", () => {
     for (const activeTab of ["summary", "timeline", "code"] as const) {

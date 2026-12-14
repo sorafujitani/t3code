@@ -1863,10 +1863,10 @@ export function resolveDisplayedPullRequestDetail(input: {
     : null;
 }
 
-export type PullRequestActivityTab = "summary" | "guide" | "timeline" | "code";
+export type PullRequestActivityTab = "summary" | "checks" | "guide" | "timeline" | "code";
 
 export function pullRequestTabUsesActivity(tab: PullRequestActivityTab): boolean {
-  return tab !== "guide";
+  return tab !== "guide" && tab !== "checks";
 }
 
 export function shouldLoadPullRequestActivity(input: {

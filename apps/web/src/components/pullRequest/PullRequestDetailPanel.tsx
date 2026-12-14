@@ -131,7 +131,7 @@ import { openOnHostLabel } from "./pullRequestLinkContextMenu";
 import { PullRequestMarkdownContext } from "./PullRequestMarkdown";
 import { pullRequestMarkdownExtensions } from "./pullRequestMarkdown.logic";
 import { PullRequestComposer } from "./PullRequestComposer";
-import { PullRequestSummaryTab } from "./PullRequestSummaryTab";
+import { PullRequestChecks, PullRequestSummaryTab } from "./PullRequestSummaryTab";
 import { PullRequestTimelineTab } from "./PullRequestTimelineTab";
 import {
   buildAddSelectionToAgentHandoff,
@@ -307,6 +307,7 @@ const UPDATE_BRANCH_REBASE_FAILURE_HINT = msg(
 
 const TABS: ReadonlyArray<{ value: PullRequestDetailTab; label: string | Msg }> = [
   { value: "summary", label: msg({ context: "pull request tab" })`Summary` },
+  { value: "checks", label: msg({ context: "pull request tab" })`CI` },
   { value: "guide", label: msg({ context: "pull request tab" })`Guide` },
   { value: "timeline", label: msg({ context: "pull request tab" })`Timeline` },
   { value: "code", label: msg({ context: "pull request tab" })`Code` },
@@ -378,6 +379,7 @@ function linkedTab(anchor: PullRequestAnchor | null): PullRequestDetailTab | nul
     case "timeline":
       return "timeline";
     case "checks":
+      return "checks";
     case "summary":
       return "summary";
     default:
@@ -578,7 +580,12 @@ export function PullRequestDetailPanel({
     }
     selectTab(next);
     // These name a tab, not a place in it.
-    if (revealAnchor?.kind === "code" || revealAnchor?.kind === "commits") settleReveal(revealUrl);
+    if (
+      revealAnchor?.kind === "code" ||
+      revealAnchor?.kind === "commits" ||
+      revealAnchor?.kind === "checks"
+    )
+      settleReveal(revealUrl);
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a clicked link lives in the panel store and selects its tab even when the panel is already mounted
   useEffect(() => {
@@ -620,6 +627,10 @@ export function PullRequestDetailPanel({
     summary: (node: HTMLElement | null) => {
       node?.setAttribute("data-panel-focus-default", "");
       scrollerByTab.current.summary = node;
+    },
+    checks: (node: HTMLElement | null) => {
+      node?.setAttribute("data-panel-focus-default", "");
+      scrollerByTab.current.checks = node;
     },
     timeline: (node: HTMLElement | null) => {
       node?.setAttribute("data-panel-focus-default", "");
@@ -2232,7 +2243,7 @@ export function PullRequestDetailPanel({
             onValueChange={selectTab}
             onTabIntent={handleTabIntent}
           >
-            {tab === "summary" ? (
+            {tab === "summary" || tab === "checks" ? (
               showsApproveWorkflows ? (
                 <PullRequestApproveWorkflowsButton
                   pullRequestKey={pullRequestKey}
@@ -2444,6 +2455,28 @@ export function PullRequestDetailPanel({
                   {...(canFixFindings ? { onFixFinding: startFixFindingStable } : {})}
                   {...(attachTarget === null ? {} : { onAddToChat: addCommentToChatStable })}
                   onRefresh={refreshDetail}
+                  onRefreshChecks={refreshFromHostStable}
+                />
+              </div>
+            ) : null}
+            {mountedTabs.has("checks") ? (
+              <div
+                key={tabScopeKey}
+                ref={scrollerRefs.checks}
+                tabIndex={-1}
+                data-workspace-focus-default
+                className={cn(
+                  "absolute inset-0 overflow-y-auto px-4 py-3 outline-none",
+                  tab !== "checks" && "invisible",
+                )}
+              >
+                <PullRequestChecks
+                  threadRef={threadRef}
+                  checks={detail.checks}
+                  checksStale={checksStale}
+                  pendingFinding={handoff}
+                  fixCheckLabel={handoffLabels.fixCheck}
+                  onFixFinding={canFixFindings ? startFixFindingStable : undefined}
                   onRefreshChecks={refreshFromHostStable}
                 />
               </div>

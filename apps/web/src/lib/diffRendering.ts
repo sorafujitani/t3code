@@ -590,6 +590,12 @@ export const DIFF_SURFACE_THEME_UNSAFE_CSS = `
   color: var(--code-foreground) !important;
 }
 
+/* Highlights emits Pierre Dark's string green inline, without a token class. Keep
+   the softer color local to diffs instead of changing the shared code palette. */
+[data-diff] [data-line] span[style="color:#5ecc71"] {
+  color: var(--diff-string-green, #5ecc71) !important;
+}
+
 /* The library's change-icon colors are tuned for dark canvases; light mode takes the app's darker tokens. */
 [data-change-icon="new"] {
   color: var(

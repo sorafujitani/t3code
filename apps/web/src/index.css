@@ -2570,6 +2570,14 @@ code {
   --trees-git-untracked-color-override: var(--diff-addition);
 }
 
+:root:not([data-diff-color-scheme="blue-orange"]) .diff-render-surface {
+  @variant dark {
+    --diff-addition: #46977b;
+    --diff-string-green: #9cbeaa;
+    --diffs-addition-color-override: #80ad98;
+  }
+}
+
 .diff-render-surface diffs-container {
   border: 0;
   border-radius: 0;
