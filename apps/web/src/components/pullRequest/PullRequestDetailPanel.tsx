@@ -131,7 +131,7 @@ import { openOnHostLabel } from "./pullRequestLinkContextMenu";
 import { PullRequestMarkdownContext } from "./PullRequestMarkdown";
 import { pullRequestMarkdownExtensions } from "./pullRequestMarkdown.logic";
 import { PullRequestComposer } from "./PullRequestComposer";
-import { PullRequestChecks, PullRequestSummaryTab } from "./PullRequestSummaryTab";
+import { PullRequestChecksTab, PullRequestSummaryTab } from "./PullRequestSummaryTab";
 import { PullRequestTimelineTab } from "./PullRequestTimelineTab";
 import {
   buildAddSelectionToAgentHandoff,
@@ -2466,11 +2466,12 @@ export function PullRequestDetailPanel({
                 tabIndex={-1}
                 data-workspace-focus-default
                 className={cn(
-                  "absolute inset-0 overflow-y-auto px-4 py-3 outline-none",
+                  "absolute inset-0 scroll-pt-10 overflow-y-auto px-4 pb-3 outline-none",
                   tab !== "checks" && "invisible",
                 )}
               >
-                <PullRequestChecks
+                <PullRequestChecksTab
+                  onFilterChange={() => scrollerByTab.current.checks?.scrollTo({ top: 0 })}
                   threadRef={threadRef}
                   checks={detail.checks}
                   checksStale={checksStale}

@@ -6,6 +6,7 @@ import { sourceControlClients } from "@t3tools/client-runtime/source-control-cli
 import { useAtomCommand } from "~/state/use-atom-command";
 import {
   type EnvironmentId,
+  type PullRequestCheck,
   type PullRequestComment,
   type PullRequestDetailView,
   type PullRequestRef,
@@ -32,6 +33,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ComponentProps,
   type ReactNode,
 } from "react";
 
@@ -48,6 +50,7 @@ import { useClientSettings } from "~/hooks/useSettings";
 import { formatFullTimestamp } from "~/timestampFormat";
 
 import { Button } from "../ui/button";
+import { Toggle } from "../ui/toggle";
 import { PullRequestEditButton } from "./PullRequestEditButton";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import {
@@ -523,7 +526,83 @@ const COMMENT_FILTER_STORAGE_KEY = "t3code:pull-request-comment-filter:v1";
 const CommentFilterSchema = Schema.Struct({ bots: Schema.Boolean, resolved: Schema.Boolean });
 const DEFAULT_COMMENT_FILTER: typeof CommentFilterSchema.Type = { bots: false, resolved: false };
 
-export function PullRequestChecks({
+function isFailedCheck(check: PullRequestCheck) {
+  return check.status === "failure" || check.status === "cancelled";
+}
+
+export function PullRequestChecksTab({
+  checks,
+  onFilterChange,
+  ...props
+}: ComponentProps<typeof PullRequestChecks> & { onFilterChange: () => void }) {
+  const gt = useGT();
+  const [running, setRunning] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (props.checksStale || checks.length === 0) {
+    return (
+      <div className="pt-3">
+        <PullRequestChecks {...props} checks={checks} />
+      </div>
+    );
+  }
+
+  const all = !running && !failed;
+  const visible = all
+    ? checks
+    : checks.filter(
+        (check) => (running && check.status === "pending") || (failed && isFailedCheck(check)),
+      );
+  const select = (showRunning: boolean, showFailed: boolean) => {
+    setRunning(showRunning);
+    setFailed(showFailed);
+    onFilterChange();
+  };
+
+  return (
+    <>
+      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1 bg-background py-2">
+        <Toggle
+          size="segmented"
+          variant="pill"
+          pressed={all}
+          onPressedChange={() => select(false, false)}
+        >
+          {gt({ context: "pull request filter" })`All`}
+          <span className="tabular-nums">{checks.length}</span>
+        </Toggle>
+        <Toggle
+          size="segmented"
+          variant="pill"
+          pressed={running}
+          onPressedChange={(next) => select(next, failed)}
+        >
+          {gt({ context: "check status" })`Running`}
+          <span className="tabular-nums">
+            {checks.filter((check) => check.status === "pending").length}
+          </span>
+        </Toggle>
+        <Toggle
+          size="segmented"
+          variant="pill"
+          pressed={failed}
+          onPressedChange={(next) => select(running, next)}
+        >
+          {gt({ context: "check status" })`Failed`}
+          <span className="tabular-nums">{checks.filter(isFailedCheck).length}</span>
+        </Toggle>
+      </div>
+      {visible.length > 0 ? (
+        <PullRequestChecks {...props} checks={visible} />
+      ) : (
+        <p role="status" className="px-2 py-2 text-xs text-muted-foreground">
+          <T>No matches found.</T>
+        </p>
+      )}
+    </>
+  );
+}
+
+function PullRequestChecks({
   threadRef,
   checks,
   checksStale,
@@ -574,7 +653,7 @@ export function PullRequestChecks({
             index,
           ) => /* oxlint-disable react/no-array-index-key -- Check names and URLs can repeat; these status rows have no local state. */ {
               const finding = { kind: "check", check } as const;
-              const failing = check.status === "failure" || check.status === "cancelled";
+              const failing = isFailedCheck(check);
               return (
                 <div
                   key={`${index}:${check.name}:${check.url ?? ""}`}
