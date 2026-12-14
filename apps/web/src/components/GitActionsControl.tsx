@@ -1002,7 +1002,6 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
 }
 
 function ChangesRow({
-  workspace = false,
   changesBaseLabel,
   pullRequestNumber,
   changesTotals,
@@ -1010,7 +1009,6 @@ function ChangesRow({
   onOpenChanges,
   onIntent,
 }: {
-  workspace?: boolean;
   changesBaseLabel?: string | null;
   pullRequestNumber?: number;
   changesTotals: { insertions: number; deletions: number };
@@ -1037,7 +1035,9 @@ function ChangesRow({
       >
         <FileDiffIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
         <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
-          <span className="shrink-0">{workspace ? gt`Workspace` : <T>Changes</T>} </span>
+          <span className="shrink-0">
+            <T>Changes</T>{" "}
+          </span>
           {pullRequestNumber !== undefined ? (
             <span className="min-w-0 truncate font-normal text-muted-foreground">
               #{pullRequestNumber}{" "}
@@ -1220,9 +1220,9 @@ function CheckoutGitActionsControl({
   // Same input and workspace revision as the Diff panel's branch query, so both read one
   // cached result, under the same status detail.
   const changesStatusRevision = branchChangesStatusRevision(gitStatusForActions) ?? null;
+  const showBranchChanges = showChanges && isRepo && !pullRequestChanges;
   const changesPreview = useEnvironmentQuery(
-    showChanges &&
-      isRepo &&
+    showBranchChanges &&
       canReadFiles &&
       changesStatusRevision !== null &&
       activeEnvironmentId !== null &&
@@ -1919,9 +1919,8 @@ function CheckoutGitActionsControl({
           {...pullRequestChanges}
         />
       ) : null}
-      {showChanges && isRepo && !quietEmptyDraft ? (
+      {showBranchChanges && !quietEmptyDraft ? (
         <ChangesRow
-          workspace={pullRequestChanges != null}
           changesBaseLabel={changesBaseLabel}
           changesTotals={changesTotals}
           changesBreakdown={changesBreakdown}

@@ -8,7 +8,12 @@ import { preloadPullRequestDetailPanel } from "./rightPanelSurfacePreload";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { selectEnvironmentQueryData } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, ProjectId, PullRequestRef } from "@t3tools/contracts";
+import {
+  AuthSourceControlWriteScope,
+  type EnvironmentId,
+  type ProjectId,
+  type PullRequestRef,
+} from "@t3tools/contracts";
 import {
   ArrowUpRightIcon,
   ExternalLinkIcon,
@@ -16,6 +21,7 @@ import {
   EyeOffIcon,
   FileDiffIcon,
   GitBranchIcon,
+  RefreshCwIcon,
   TriangleAlertIcon,
 } from "lucide-react";
 import { AsyncResult } from "effect/reactivity";
@@ -27,6 +33,7 @@ import { usePullRequestChecksRefresh } from "~/hooks/usePullRequestChecksRefresh
 import { cn } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
 import { useServerConfigs } from "~/state/entities";
+import { useEnvironmentScope } from "~/state/session";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useUiStateStore } from "~/uiStateStore";
 import {
@@ -41,6 +48,7 @@ import {
   classifyPullRequestChecks,
   describePullRequestChecks,
   isPullRequestConflicting,
+  resolveBaseFreshness,
   resolvePullRequestMergeMethod,
   allowedPullRequestMergeMethods,
   resolveThreadPanelPullRequestAction,
@@ -122,6 +130,7 @@ export function ThreadDetailsPrRow({
   const gt = useGT();
   const m = useMessages();
   const serverConfigs = useServerConfigs();
+  const canWriteSourceControl = useEnvironmentScope(environmentId, AuthSourceControlWriteScope);
   const supportsPullRequests = serverConfigs.get(environmentId) !== undefined;
   const repository = sourceControlClients.repositorySelector(project?.repositoryIdentity);
   const reference: PullRequestRef | null =
@@ -181,7 +190,8 @@ export function ThreadDetailsPrRow({
     // The row shows no diff, so a merge lands the head it had when the confirmation opened.
     headSha: armedMergeHead ?? detail?.headSha,
     terminology,
-    onSuccess: () => {
+    onSuccess: (action) => {
+      if (action === "update-branch") detailQuery.refresh();
       checksQuery.refresh();
       onActed?.();
     },
@@ -203,6 +213,11 @@ export function ThreadDetailsPrRow({
   if (confirmingMerge && rowAction !== "merge") {
     setConfirmingMerge(false);
   }
+  const canUpdateBranch =
+    canWriteSourceControl &&
+    reference !== null &&
+    detail !== null &&
+    resolveBaseFreshness(detail)?.methods.includes("merge");
   const conflicting = isPullRequestConflicting(detail);
   const checksState = detail === null ? "none" : classifyPullRequestChecks(detail.checks);
   const checksRollup = detail === null ? null : pullRequestChecksState(detail.checks);
@@ -658,6 +673,22 @@ export function ThreadDetailsPrRow({
       ) : (
         openRow(label, "row")
       )}
+      {canUpdateBranch ? (
+        <ThreadDetailsControl
+          variant="ghost"
+          size="sm"
+          part="row"
+          disabled={actionPending || handoff !== null}
+          onClick={() => void perform("update-branch", undefined, "merge")}
+        >
+          {pendingAction === "update-branch" ? (
+            <Spinner />
+          ) : (
+            <RefreshCwIcon aria-hidden className={THREAD_DETAILS_PANEL_ICON_CLASS} />
+          )}
+          <span className={THREAD_DETAILS_PANEL_LABEL_CLASS}>{gt`Update branch`}</span>
+        </ThreadDetailsControl>
+      ) : null}
       {rowAction === "merge" ? (
         <AlertDialog open={confirmingMerge} onOpenChange={(open) => setConfirmingMerge(open)}>
           <AlertDialogPopup>

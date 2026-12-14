@@ -398,7 +398,7 @@ it("updates the draft base branch instead of checking out a previous worktree wh
   });
 });
 
-it("keeps a linked PR's counts and code tab separate from another checkout's changes", async () => {
+it("shows only the linked PR's changes when the checkout is on another branch", async () => {
   const url = "https://github.com/owner/repo/pull/2300";
   const linkedAt = "2026-12-14T01:00:00.000Z";
   using fixture = setup({
@@ -434,9 +434,10 @@ it("keeps a linked PR's counts and code tab separate from another checkout's cha
   });
   await using screen = await render(<Panel fixture={fixture} isGitRepo />);
   const changes = screen.getByRole("button", { name: "Changes #2300 8 additions, 0 deletions" });
+  await expect.element(changes).toBeVisible();
   await expect
-    .element(screen.getByRole("button", { name: /^Workspace.*4148 additions, 3 deletions/ }))
-    .toBeVisible();
+    .element(screen.getByRole("button", { name: /4148 additions, 3 deletions/ }))
+    .not.toBeInTheDocument();
   const previous = useRightPanelStore.getState().byThreadKey;
   await changes.click();
   expect(

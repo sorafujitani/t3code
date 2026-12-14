@@ -37,6 +37,7 @@ import {
   GitCommitHorizontalIcon,
   MessageSquareIcon,
   PanelRightIcon,
+  RefreshCwIcon,
   TriangleAlertIcon,
 } from "lucide-react";
 import {
@@ -92,6 +93,7 @@ import { useUiStateStore } from "~/uiStateStore";
 import { BackgroundThreadContext } from "../chat/backgroundThread";
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
+import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import {
@@ -1869,6 +1871,27 @@ export function PullRequestDetailPanel({
                   onFinishReview={() => setOpenReviewRequest((count) => count + 1)}
                   onApproved={refreshDetail}
                 />
+              ) : null}
+              {canWriteSourceControl && freshness?.methods.includes("merge") ? (
+                <SharedTooltipTrigger
+                  label={gt`Update branch`}
+                  render={
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      aria-label={gt`Update branch`}
+                      disabled={actionPending}
+                      onClick={() => void perform("update-branch", undefined, "merge")}
+                    />
+                  }
+                >
+                  {pendingAction === "update-branch" ? (
+                    <Spinner />
+                  ) : (
+                    <RefreshCwIcon aria-hidden className="size-3.5" />
+                  )}
+                  <span className="@max-[30rem]/pr-header:hidden">{gt`Update branch`}</span>
+                </SharedTooltipTrigger>
               ) : null}
               <PullRequestPrimaryAction
                 mergeBlockedReason={mergeBlockedReason}
