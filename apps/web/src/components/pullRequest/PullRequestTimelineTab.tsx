@@ -1,3 +1,4 @@
+import { usePullRequestReply, type ReplyButtonFor } from "./usePullRequestReply";
 import {
   parsePullRequestAnchor,
   pullRequestAnchorMatchesUrl,
@@ -84,6 +85,7 @@ import { changeRequestTermKind, type ChangeRequestTermKind } from "./changeReque
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 interface ReactionSurface {
+  readonly replyButtonFor: ReplyButtonFor;
   revealAnchor?: string | null;
   readonly canReact: (event: PullRequestTimelineEvent) => boolean;
   /** Absent where there is no composer beside the panel to add a remark to. */
@@ -253,7 +255,7 @@ function ConversationCard({
   onOpen,
   reactions,
   showPath = true,
-  reply = false,
+  parentThreadId,
   resolveButton = null,
 }: {
   event: PullRequestTimelineEvent;
@@ -263,7 +265,7 @@ function ConversationCard({
   reactions: ReactionSurface;
   showPath?: boolean;
   /** A reply goes with its conversation, from the card that heads it. */
-  reply?: boolean;
+  parentThreadId?: string;
   resolveButton?: ReactNode;
 }) {
   const gt = useGT();
@@ -343,8 +345,11 @@ function ConversationCard({
           {editable !== null && !editing ? (
             <PullRequestEditButton aria-label={gt`Edit comment`} onClick={() => setEditing(true)} />
           ) : null}
+          {event.comment
+            ? reactions.replyButtonFor(event.comment, event.thread?.id ?? parentThreadId)
+            : null}
           {resolveButton}
-          {event.body && event.comment && !reply ? (
+          {event.body && event.comment && !parentThreadId ? (
             <AddToChatButton comment={event.comment} reactions={reactions} />
           ) : null}
           {canReact || event.reactions.length > 0 ? (
@@ -636,7 +641,7 @@ function ReviewThreadEvent({
                   onOpen={onOpen}
                   reactions={reactions}
                   showPath={false}
-                  reply
+                  parentThreadId={thread.id}
                 />
               ))}
             </div>
@@ -850,6 +855,7 @@ function ReviewVerdictEvent({
             </PullRequestMetaLine>
           </div>
         </div>
+        {event.comment ? reactions.replyButtonFor(event.comment) : null}
         {event.body && event.comment ? (
           <AddToChatButton comment={event.comment} reactions={reactions} />
         ) : null}
@@ -933,7 +939,15 @@ export function PullRequestTimelineTab({
 
   const term = changeRequestTermKind(sourceControlClients.get(detail.provider).changeRequest);
   const newestCommitAt = newestPullRequestCommitAt(detail.commits);
+  const { replyButtonFor, replyDialog } = usePullRequestReply({
+    detail,
+    environmentId,
+    reference,
+    threadRef,
+    onRefresh,
+  });
   const reactions: ReactionSurface = {
+    replyButtonFor,
     revealAnchor: anchor,
     canReact: (event) =>
       event.comment !== undefined && canReactPullRequestComment(detail, event.comment),
@@ -1086,35 +1100,38 @@ export function PullRequestTimelineTab({
   // Virtualized: a large pull request has thousands of events, and mounting every one stalls
   // the page. The connector line is drawn by the content container, behind the rows.
   return (
-    <LegendList<PullRequestTimelineRow>
-      ref={(list: LegendListRef | null) => {
-        listRef.current = list;
-        scrollerRef(list?.getScrollableNode() ?? null);
-      }}
-      data={rows}
-      extraData={{ editable, reactions, newestCommitAt }}
-      keyExtractor={rowKey}
-      renderItem={renderRow}
-      estimatedItemSize={140}
-      onScroll={(event) => {
-        if (!restoringScroll.current) {
-          timelineScrollTopByScopeKey.set(viewKey, event.nativeEvent.contentOffset.y);
+    <>
+      {replyDialog}
+      <LegendList<PullRequestTimelineRow>
+        ref={(list: LegendListRef | null) => {
+          listRef.current = list;
+          scrollerRef(list?.getScrollableNode() ?? null);
+        }}
+        data={rows}
+        extraData={{ editable, reactions, newestCommitAt }}
+        keyExtractor={rowKey}
+        renderItem={renderRow}
+        estimatedItemSize={140}
+        onScroll={(event) => {
+          if (!restoringScroll.current) {
+            timelineScrollTopByScopeKey.set(viewKey, event.nativeEvent.contentOffset.y);
+          }
+        }}
+        tabIndex={-1}
+        data-workspace-focus-default
+        className="scrollbar-gutter-both h-full px-4 outline-none"
+        contentContainerClassName="relative mx-auto w-full max-w-3xl before:absolute before:bottom-10 before:left-[15px] before:top-6 before:w-px before:bg-border/45"
+        ListHeaderComponent={
+          anchor !== null && targetIndex < 0 && revealUrl === undefined ? (
+            <p role="status" className="py-4 text-xs text-muted-foreground">
+              <T>The linked item is not in the loaded activity.</T>
+            </p>
+          ) : (
+            <div className="h-5" />
+          )
         }
-      }}
-      tabIndex={-1}
-      data-workspace-focus-default
-      className="scrollbar-gutter-both h-full px-4 outline-none"
-      contentContainerClassName="relative mx-auto w-full max-w-3xl before:absolute before:bottom-10 before:left-[15px] before:top-6 before:w-px before:bg-border/45"
-      ListHeaderComponent={
-        anchor !== null && targetIndex < 0 && revealUrl === undefined ? (
-          <p role="status" className="py-4 text-xs text-muted-foreground">
-            <T>The linked item is not in the loaded activity.</T>
-          </p>
-        ) : (
-          <div className="h-5" />
-        )
-      }
-      ListFooterComponent={<div className="h-5" />}
-    />
+        ListFooterComponent={<div className="h-5" />}
+      />
+    </>
   );
 }

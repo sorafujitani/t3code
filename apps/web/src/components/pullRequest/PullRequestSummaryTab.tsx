@@ -1,3 +1,4 @@
+import { usePullRequestReply } from "./usePullRequestReply";
 import { pullRequestCommentPreview } from "./pullRequestMarkdown.logic";
 import { parsePullRequestAnchor } from "@t3tools/shared/pullRequestAnchor";
 import { holdLinkedNodeInView, holdScrollTop } from "./holdLinkedNodeInView";
@@ -70,9 +71,6 @@ import {
   PullRequestLabelChip,
   PullRequestReviewDecisionGlyph,
   PullRequestReviewOutcomeBadge,
-  pullRequestReviewOutcomeLabel,
-  PullRequestReviewOutcomeAvatarBadge,
-  pullRequestReviewOutcomeRingClassName,
   pullRequestReviewOutcomeStaleLabel,
 } from "./pullRequestPresentation";
 import { PullRequestLabelPicker } from "./PullRequestLabelPicker";
@@ -316,7 +314,7 @@ function CollapsedComment({
   label,
   body,
   reactionBar,
-  resolveButton,
+  conversationActions,
   detail,
   thread,
   replyCount = 0,
@@ -330,7 +328,7 @@ function CollapsedComment({
   label: string;
   body: string | null;
   reactionBar: ReactNode;
-  resolveButton: ReactNode;
+  conversationActions: ReactNode;
   detail: PullRequestDetailView;
   thread: PullRequestConversationThread | undefined;
   replyCount?: number;
@@ -365,7 +363,7 @@ function CollapsedComment({
             ) : null}
             {/* Collapsed, the status label already says "Resolved". It goes before the
                 trigger so opening doesn't shift the trigger out from under the cursor. */}
-            {open ? resolveButton : null}
+            {open ? conversationActions : null}
             <CollapsibleTrigger
               ref={statusTriggerRef}
               className="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -743,7 +741,8 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
   const gt = useGT();
   const resolve = useMessages();
   const fixFindingLabel = requestedFixFindingLabel ?? gt`Fix in a thread`;
-  const terminology = sourceControlClients.get(detail.provider).changeRequest;
+  const provider = sourceControlClients.get(detail.provider);
+  const terminology = provider.changeRequest;
   const viewKey = `${environmentId}:${detail.url}`;
   const rememberView = (patch: Partial<SummaryView>) => {
     const view = summaryViewByScopeKey.get(viewKey) ?? {
@@ -994,6 +993,13 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
     },
   };
 
+  const { replyButtonFor, replyDialog } = usePullRequestReply({
+    detail,
+    environmentId,
+    reference,
+    threadRef,
+    onRefresh,
+  });
   const reactionBarFor = (comment: PullRequestComment) => (
     <PullRequestReactionBar
       className="ml-auto justify-end"
@@ -1068,7 +1074,8 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
               </span>
             </Button>
           ) : null}
-          {resolveButtonFor(thread)}
+          {replyButtonFor(comment, thread?.id)}
+          {reply ? null : resolveButtonFor(thread)}
           {onAddToChat && chat !== null ? (
             <AddToChatButton onClick={() => onAddToChat(chat)} />
           ) : null}
@@ -1092,7 +1099,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
     const replies =
       item.kind === "thread" && item.replies.length > 0 ? (
         <div className="ml-4 space-y-2 border-l-2 border-border/60 pl-3">
-          {item.replies.map((reply) => renderCommentCard(reply, undefined, { reply: true }))}
+          {item.replies.map((reply) => renderCommentCard(reply, thread, { reply: true }))}
         </div>
       ) : null;
     const moreReplies =
@@ -1119,7 +1126,12 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
           moreReplies={moreReplies}
           onAddToChat={onAddToChat && chat !== null ? () => onAddToChat(chat) : undefined}
           reactionBar={reactionBarFor(comment)}
-          resolveButton={resolveButtonFor(thread)}
+          conversationActions={
+            <>
+              {replyButtonFor(comment, thread?.id)}
+              {resolveButtonFor(thread)}
+            </>
+          }
           openKey={`${commentEditing.viewKey}:${item.kind}:${item.id}`}
         />
       );
@@ -1148,6 +1160,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
       className="h-full overflow-y-auto outline-none"
       data-pull-request-summary-scroll
     >
+      {replyDialog}
       <section className="px-4 pt-2.5 pb-1">
         <div className="space-y-2">
           <PullRequestMetaRow icon={<UsersIcon className="size-3.5" />} label={gt`Reviewers`}>
@@ -1156,63 +1169,37 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
                 <span className="text-muted-foreground">
                   <T context="no reviewers">None</T>
                 </span>
-              ) : reviewerEntries.length > 0 ? (
-                <span className="flex items-center -space-x-1">
-                  {reviewerEntries.map((entry) => {
-                    const login = entry.actor?.login ?? "ghost";
-                    const named =
-                      entry.actor?.name && entry.actor.name !== login
-                        ? `${entry.actor.name} (@${login})`
-                        : login;
-                    return (
-                      <SharedTooltipTrigger
-                        key={entry.key}
-                        render={
-                          <span
-                            className={cn(
-                              "relative rounded-full hover:z-10",
-                              entry.outcome
-                                ? pullRequestReviewOutcomeRingClassName(entry.outcome, entry.stale)
-                                : undefined,
-                            )}
-                          />
-                        }
-                        label={
-                          entry.outcome
-                            ? `${named}: ${
-                                entry.stale
-                                  ? pullRequestReviewOutcomeStaleLabel(entry.outcome, resolve)
-                                  : pullRequestReviewOutcomeLabel(entry.outcome, resolve)
-                              }`
-                            : named
-                        }
-                        side="bottom"
-                      >
-                        <PullRequestActorLabel
-                          actor={entry.actor}
-                          tooltip={false}
-                          variant="avatar"
-                        />
-                        {entry.outcome ? (
-                          <>
-                            <PullRequestReviewOutcomeAvatarBadge
-                              outcome={entry.outcome}
-                              stale={entry.stale}
-                            />
-                            <span className="sr-only">
-                              {entry.stale
-                                ? pullRequestReviewOutcomeStaleLabel(entry.outcome, resolve)
-                                : pullRequestReviewOutcomeLabel(entry.outcome, resolve)}
-                            </span>
-                          </>
-                        ) : null}
-                      </SharedTooltipTrigger>
-                    );
-                  })}
-                </span>
-              ) : null}
+              ) : (
+                reviewerEntries.map(({ key, actor, outcome, stale }) => (
+                  <span
+                    key={key}
+                    className="mr-2 inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-1"
+                  >
+                    <PullRequestActorLabel
+                      actor={actor}
+                      profileUrl={actor ? provider.authorProfileUrl(actor, detail.url) : null}
+                      threadRef={threadRef}
+                    />
+                    {outcome &&
+                      (stale ? (
+                        <span className="text-muted-foreground">
+                          {pullRequestReviewOutcomeStaleLabel(outcome, resolve)}
+                        </span>
+                      ) : (
+                        <PullRequestReviewOutcomeBadge outcome={outcome} />
+                      ))}
+                  </span>
+                ))
+              )}
               {detail.reviewDecision ? (
-                <PullRequestReviewDecisionGlyph decision={detail.reviewDecision} labeled />
+                <span
+                  className={cn(
+                    "inline-flex",
+                    reviewerEntries.length > 0 && "border-l border-border pl-3",
+                  )}
+                >
+                  <PullRequestReviewDecisionGlyph decision={detail.reviewDecision} labeled />
+                </span>
               ) : null}
               {/* Azure DevOps accepts reviewers but cannot list candidates. */}
               {detail.capabilities.reviewers.request &&
