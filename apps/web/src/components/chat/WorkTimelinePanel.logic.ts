@@ -1,5 +1,5 @@
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { mSource, msg } from "gt-react";
+import { type MessageResolver } from "~/i18n/messages";
 import type { OrchestrationV2ProjectedTurnItem, OrchestrationV2TurnItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
@@ -95,7 +95,7 @@ export function projectVisibleThreadTimeline(
     readonly item: OrchestrationV2TurnItem;
     readonly visibility: TurnVisibility;
   }>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): WorkTimelineSnapshot {
   return projectThreadTimeline(
     rows.map((row) => toThreadTimelineItem(row.item, row.visibility)),
@@ -105,7 +105,7 @@ export function projectVisibleThreadTimeline(
 
 export function projectThreadTimeline(
   items: ReadonlyArray<ThreadTimelineItem>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): WorkTimelineSnapshot {
   // Inherited rows are context from the parent thread. They stay out of the task tree.
   const ownItems = items.filter((item) => item.visibility !== "inherited");

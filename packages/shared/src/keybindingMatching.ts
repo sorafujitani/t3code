@@ -75,6 +75,29 @@ const US_MAC_OPTION_GLYPH_LETTERS: ReadonlyMap<string, string> = new Map([
   ["≈", "x"],
   ["¥", "y"],
   ["Ω", "z"],
+  // macOS US layout Option+Shift+letter glyphs (dead keys E, I, N, U reuse the entries above).
+  ["Å", "a"],
+  ["ı", "b"],
+  ["Ç", "c"],
+  ["Î", "d"],
+  ["Ï", "f"],
+  ["˝", "g"],
+  ["Ó", "h"],
+  ["Ô", "j"],
+  ["\uf8ff", "k"],
+  ["Ò", "l"],
+  ["Â", "m"],
+  ["Ø", "o"],
+  ["∏", "p"],
+  ["Œ", "q"],
+  ["‰", "r"],
+  ["Í", "s"],
+  ["ˇ", "t"],
+  ["◊", "v"],
+  ["„", "w"],
+  ["˛", "x"],
+  ["Á", "y"],
+  ["¸", "z"],
 ]);
 
 export function isMacPlatform(platform: string): boolean {
@@ -137,6 +160,11 @@ export function shortcutKeyFromEvent(
   if (isZoomPlus && !event.code?.startsWith("Digit")) return layoutKey;
   const bracketKey = resolveBracketLayoutKey(event);
   if (bracketKey !== null) return bracketKey;
+  // XKB's Control transform maps Ctrl+KP_2 to NUL on Wayland, so Electron reports "Unidentified".
+  // NumLock-off numpad keys report End, ArrowDown, etc. and keep those names.
+  const numpadDigit =
+    event.key === "Unidentified" ? event.code?.match(/^Numpad([0-9])$/)?.[1] : undefined;
+  if (numpadDigit) return numpadDigit;
   const physicalKey = event.code ? EVENT_CODE_SHORTCUT_KEYS[event.code] : undefined;
   return physicalKey ?? layoutKey;
 }

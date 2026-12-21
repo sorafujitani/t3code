@@ -6,11 +6,10 @@ import type {
   PullRequestRef,
   ScopedThreadRef,
 } from "@t3tools/contracts";
-import { msg, T, useGT } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { ReplyIcon } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 
-import { m } from "~/i18n/messages";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useAtomCommand } from "~/state/use-atom-command";
 
@@ -46,6 +45,7 @@ export function usePullRequestReply({
   onRefresh: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const [target, setTarget] = useState<ReplyTarget | null>(null);
   const [sending, setSending] = useState(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
