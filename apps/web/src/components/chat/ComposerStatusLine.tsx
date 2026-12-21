@@ -5,11 +5,8 @@ import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { formatContextWindowTokens } from "~/lib/contextWindow";
 import { resolveCacheHitPercentage } from "./ComposerStatusLine.logic";
 
-/** One muted line under the composer: model, harness, effort, context, cache hits, and turns. */
 export function ComposerStatusLine(props: {
-  model: string | null;
   harness: string | null;
-  effort: string | null;
   contextWindow: ContextWindowSnapshot | null;
   turns: number;
 }) {
@@ -23,9 +20,7 @@ export function ComposerStatusLine(props: {
         ? `ctx ${formatContextWindowTokens(contextWindow.maxTokens, locale)} ${contextWindow.usedPercentage.toFixed(1)}%`
         : `ctx ${formatContextWindowTokens(contextWindow.usedTokens, locale)} used`;
   const entries: ReadonlyArray<readonly [key: string, text: string | null]> = [
-    ["model", props.model],
     ["harness", props.harness],
-    ["effort", props.effort],
     ["context", context],
     ["cache", `cache hit ${cacheHit === null ? "n/a" : `${Math.round(cacheHit)}%`}`],
     ["turns", `${props.turns} ${props.turns === 1 ? "turn" : "turns"}`],
