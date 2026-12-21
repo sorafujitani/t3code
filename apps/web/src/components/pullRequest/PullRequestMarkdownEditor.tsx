@@ -60,11 +60,7 @@ export function PullRequestMarkdownEditor({
     setDraft(value);
   }
   const empty = draft.trim().length === 0;
-  const saveDisabled =
-    !canWriteSourceControl ||
-    saving ||
-    (empty && !allowEmpty) ||
-    (mode === "reply" && draft.trim() === value.trim());
+  const saveDisabled = !canWriteSourceControl || saving || (empty && !allowEmpty);
 
   return (
     <div
