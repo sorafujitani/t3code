@@ -13863,6 +13863,7 @@
   "641d6a11f72881e1": "Modifié",
   "95bf8e3208cb4785": "Vu",
   "3f3738530c034958": "Corriger dans un fil",
+  "b3be3b581c701429": "Merci de prendre en compte les commentaires dans le code.",
   "8f15be5e1d187898": "Chargement d’autres fichiers...",
   "7629a52e715e3b44": "Ajouter à la revue",
   "fd84d6dcf86af841": "Ajouter à l’agent",
@@ -13949,6 +13950,7 @@
   "d4ccbc96f4d05950": "Modifié",
   "6594b013f63d2a3a": "Vu",
   "687f81dd084a5ab0": "Impossible de charger le reste de ce diff.",
+  "b90ab52961cc0ed8": "Voir le fichier",
   "cf44cf4e3479ea7a": "Tous les commits",
   "d27b1db7f856ec3a": "Cet hôte ne garde aucune trace partagée des fichiers que vous avez lus ; ces coches sont donc conservées par cet environnement. Elles vous suivent entre les apps qui y sont connectées, mais l’interface web de l’hôte ne les affichera pas.",
   "25d20be14de81560": [
@@ -15596,6 +15598,8 @@
       }
     ]
   ],
+  "77bbbf4ca1177e81": "Supprimer ce commentaire de GitHub ? Cette action est irréversible.",
+  "a6ca940483ea8cb2": "Impossible de supprimer le commentaire",
   "095a31bac63ac346": "Impossible de mettre à jour la pull request du fil",
   "8ea93270a64cab1d": "Rechercher dans le contenu du projet…",
   "3a69e037cacc240b": ["Rechercher dans le contenu des fichiers de ", ["project"]],

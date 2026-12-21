@@ -13927,6 +13927,7 @@
   "641d6a11f72881e1": "Geändert",
   "95bf8e3208cb4785": "Angesehen",
   "3f3738530c034958": "In einem Thread beheben",
+  "b3be3b581c701429": "Bitte berücksichtige die Kommentare im Code.",
   "8f15be5e1d187898": "Weitere Dateien werden geladen...",
   "7629a52e715e3b44": "Zum Review hinzufügen",
   "fd84d6dcf86af841": "Zum Agenten hinzufügen",
@@ -14006,6 +14007,7 @@
   "d4ccbc96f4d05950": "Geändert",
   "6594b013f63d2a3a": "Angesehen",
   "687f81dd084a5ab0": "Der Rest dieses Diffs konnte nicht geladen werden.",
+  "b90ab52961cc0ed8": "Datei anzeigen",
   "cf44cf4e3479ea7a": "Alle Commits",
   "d27b1db7f856ec3a": "Dieser Host speichert nicht zentral, welche Dateien du gelesen hast, daher werden diese Häkchen von dieser Umgebung gespeichert. Sie folgen dir zwischen den damit verbundenen Apps, aber die eigene Weboberfläche des Hosts zeigt sie nicht an.",
   "25d20be14de81560": [
@@ -15590,6 +15592,8 @@
       }
     ]
   ],
+  "77bbbf4ca1177e81": "Diesen Kommentar auf GitHub löschen? Das kann nicht rückgängig gemacht werden.",
+  "a6ca940483ea8cb2": "Der Kommentar konnte nicht gelöscht werden",
   "095a31bac63ac346": "Der Pull Request des Threads kann nicht aktualisiert werden",
   "8ea93270a64cab1d": "Projektinhalte durchsuchen…",
   "3a69e037cacc240b": ["Dateiinhalte in ", ["project"], " durchsuchen"],

@@ -13595,6 +13595,7 @@
   "641d6a11f72881e1": "Changed",
   "95bf8e3208cb4785": "Viewed",
   "3f3738530c034958": "Fix in a thread",
+  "b3be3b581c701429": "Please address the inline comments.",
   "8f15be5e1d187898": "Loading more files...",
   "7629a52e715e3b44": "Add to review",
   "fd84d6dcf86af841": "Add to agent",
@@ -13681,6 +13682,7 @@
   "d4ccbc96f4d05950": "Changed",
   "6594b013f63d2a3a": "Viewed",
   "687f81dd084a5ab0": "The rest of this diff could not be loaded.",
+  "b90ab52961cc0ed8": "View file",
   "cf44cf4e3479ea7a": "All commits",
   "d27b1db7f856ec3a": "This host keeps no shared record of which files you have read, so these ticks are kept by this environment. They follow you between the apps connected to it, but the host's own web UI will not show them.",
   "25d20be14de81560": [
@@ -15330,6 +15332,8 @@
       }
     ]
   ],
+  "77bbbf4ca1177e81": "Delete this comment from GitHub? This cannot be undone.",
+  "a6ca940483ea8cb2": "Could not delete the comment",
   "095a31bac63ac346": "Unable to update the thread pull request",
   "8ea93270a64cab1d": "Search project contents…",
   "3a69e037cacc240b": ["Search file contents in ", ["project"]],

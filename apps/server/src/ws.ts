@@ -3902,6 +3902,8 @@ export const layerWsRpc = (
           withPullRequestViewer(input, pullRequests.comment(input)),
         [WS_METHODS.pullRequestsUpdateComment]: (input) =>
           withPullRequestViewer(input, pullRequests.updateComment(input)),
+        [WS_METHODS.pullRequestsDeleteComment]: (input) =>
+          withPullRequestViewer(input, pullRequests.deleteComment(input)),
         [WS_METHODS.pullRequestsSubmitReview]: (input) =>
           withPullRequestViewer(input, pullRequests.submitReview(input)),
         [WS_METHODS.pullRequestsReplyToThread]: (input) =>

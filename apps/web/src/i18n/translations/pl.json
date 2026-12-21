@@ -14959,6 +14959,7 @@
   "641d6a11f72881e1": "Zmienione",
   "95bf8e3208cb4785": "Przeglągnięte",
   "3f3738530c034958": "Napraw w wątku",
+  "b3be3b581c701429": "Proszę o uwzględnienie komentarzy w kodzie.",
   "8f15be5e1d187898": "Wczytywanie kolejnych plików...",
   "7629a52e715e3b44": "Dodaj do przeglądu",
   "fd84d6dcf86af841": "Dodaj do agenta",
@@ -15049,6 +15050,7 @@
   "d4ccbc96f4d05950": "Zmienione",
   "6594b013f63d2a3a": "Przeglągnięte",
   "687f81dd084a5ab0": "Nie udało się wczytać pozostałej części tych różnic.",
+  "b90ab52961cc0ed8": "Wyświetl plik",
   "cf44cf4e3479ea7a": "Wszystkie commity",
   "d27b1db7f856ec3a": "Ten host nie przechowuje wspólnego zapisu, które pliki przeczytałeś, więc te znaczniki są przechowywane przez to środowisko. Towarzyszą Ci między aplikacjami z nim połączonymi, ale własny interfejs webowy hosta nie będzie ich wyświetlał.",
   "25d20be14de81560": [
@@ -16889,6 +16891,8 @@
       }
     ]
   ],
+  "77bbbf4ca1177e81": "Usunąć ten komentarz z GitHub? Tej operacji nie można cofnąć.",
+  "a6ca940483ea8cb2": "Nie udało się usunąć komentarza",
   "095a31bac63ac346": "Nie można zaktualizować pull requestu wątku",
   "8ea93270a64cab1d": "Szukaj w zawartości projektu…",
   "3a69e037cacc240b": ["Szukaj w zawartości plików w ", ["project"]],

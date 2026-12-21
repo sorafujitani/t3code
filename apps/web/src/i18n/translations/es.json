@@ -13787,6 +13787,7 @@
   "641d6a11f72881e1": "Cambiado",
   "95bf8e3208cb4785": "Visto",
   "3f3738530c034958": "Corregir en un hilo",
+  "b3be3b581c701429": "Por favor, atiende los comentarios en el código.",
   "8f15be5e1d187898": "Cargando más archivos...",
   "7629a52e715e3b44": "Añadir a la revisión",
   "fd84d6dcf86af841": "Añadir al agente",
@@ -13873,6 +13874,7 @@
   "d4ccbc96f4d05950": "Cambiado",
   "6594b013f63d2a3a": "Visto",
   "687f81dd084a5ab0": "No se pudo cargar el resto de este diff.",
+  "b90ab52961cc0ed8": "Ver archivo",
   "cf44cf4e3479ea7a": "Todos los commits",
   "d27b1db7f856ec3a": "Este host no guarda un registro compartido de los archivos que has leído, así que estas marcas las guarda este entorno. Te siguen entre las apps conectadas a él, pero la interfaz web del propio host no las mostrará.",
   "25d20be14de81560": [
@@ -15519,6 +15521,8 @@
       }
     ]
   ],
+  "77bbbf4ca1177e81": "¿Eliminar este comentario de GitHub? Esta acción no se puede deshacer.",
+  "a6ca940483ea8cb2": "No se pudo eliminar el comentario",
   "095a31bac63ac346": "No se puede actualizar la pull request del hilo",
   "8ea93270a64cab1d": "Buscar en el contenido del proyecto…",
   "3a69e037cacc240b": ["Buscar en el contenido de los archivos de ", ["project"]],

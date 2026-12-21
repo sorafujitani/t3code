@@ -1,3 +1,4 @@
+import { usePullRequestCommentDeletion } from "./usePullRequestCommentDeletion";
 import { usePullRequestReply, type ReplyButtonFor } from "./usePullRequestReply";
 import {
   parsePullRequestAnchor,
@@ -87,6 +88,7 @@ import { changeRequestTermKind, type ChangeRequestTermKind } from "./changeReque
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 interface ReactionSurface {
+  readonly deleteButtonFor: ReturnType<typeof usePullRequestCommentDeletion>;
   readonly replyButtonFor: ReplyButtonFor;
   revealAnchor?: string | null;
   readonly canReact: (event: PullRequestTimelineEvent) => boolean;
@@ -356,6 +358,7 @@ function ConversationCard({
           {editable !== null && !editing ? (
             <PullRequestEditButton aria-label={gt`Edit comment`} onClick={() => setEditing(true)} />
           ) : null}
+          {event.comment && !editing ? reactions.deleteButtonFor(event.comment) : null}
           {event.comment
             ? reactions.replyButtonFor(event.comment, event.thread?.id ?? parentThreadId)
             : null}
@@ -964,6 +967,12 @@ export function PullRequestTimelineTab({
   const term = changeRequestTermKind(provider.changeRequest);
   const repository = sourceControlClients.parseChangeRequestUrl(detail.url)?.link;
   const newestCommitAt = newestPullRequestCommitAt(detail.commits);
+  const deleteButtonFor = usePullRequestCommentDeletion({
+    detail,
+    environmentId,
+    reference,
+    onRefresh,
+  });
   const { replyButtonFor, replyDialog } = usePullRequestReply({
     detail,
     environmentId,
@@ -973,6 +982,7 @@ export function PullRequestTimelineTab({
   });
   const reactions: ReactionSurface = {
     replyButtonFor,
+    deleteButtonFor,
     revealAnchor: anchor,
     canReact: (event) =>
       event.comment !== undefined && canReactPullRequestComment(detail, event.comment),

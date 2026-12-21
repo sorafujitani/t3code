@@ -1,3 +1,4 @@
+import { usePullRequestCommentDeletion } from "./usePullRequestCommentDeletion";
 import { usePullRequestReply } from "./usePullRequestReply";
 import { pullRequestCommentPreview } from "./pullRequestMarkdown.logic";
 import { parsePullRequestAnchor } from "@t3tools/shared/pullRequestAnchor";
@@ -1041,6 +1042,12 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
     },
   };
 
+  const deleteButtonFor = usePullRequestCommentDeletion({
+    detail,
+    environmentId,
+    reference,
+    onRefresh,
+  });
   const { replyButtonFor, replyDialog } = usePullRequestReply({
     detail,
     environmentId,
@@ -1122,6 +1129,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
               </span>
             </Button>
           ) : null}
+          {deleteButtonFor(comment)}
           {replyButtonFor(comment, thread?.id)}
           {reply ? null : resolveButtonFor(thread)}
           {onAddToChat && chat !== null ? (
@@ -1176,6 +1184,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
           reactionBar={reactionBarFor(comment)}
           conversationActions={
             <>
+              {deleteButtonFor(comment)}
               {replyButtonFor(comment, thread?.id)}
               {resolveButtonFor(thread)}
             </>

@@ -13825,6 +13825,7 @@
   "641d6a11f72881e1": "Alterado",
   "95bf8e3208cb4785": "Visto",
   "3f3738530c034958": "Corrigir em uma thread",
+  "b3be3b581c701429": "Por favor, atenda aos comentários no código.",
   "8f15be5e1d187898": "Carregando mais arquivos...",
   "7629a52e715e3b44": "Adicionar à revisão",
   "fd84d6dcf86af841": "Adicionar ao agente",
@@ -13910,6 +13911,7 @@
   "d4ccbc96f4d05950": "Alterado",
   "6594b013f63d2a3a": "Visto",
   "687f81dd084a5ab0": "Não foi possível carregar o restante deste diff.",
+  "b90ab52961cc0ed8": "Ver arquivo",
   "cf44cf4e3479ea7a": "Todos os commits",
   "d27b1db7f856ec3a": "Este host não mantém um registro compartilhado de quais arquivos você leu, então estas marcações são mantidas por este ambiente. Elas acompanham você entre os apps conectados a ele, mas a interface web do próprio host não as mostra.",
   "25d20be14de81560": [
@@ -15559,6 +15561,8 @@
       }
     ]
   ],
+  "77bbbf4ca1177e81": "Excluir este comentário do GitHub? Esta ação não pode ser desfeita.",
+  "a6ca940483ea8cb2": "Não foi possível excluir o comentário",
   "095a31bac63ac346": "Não foi possível atualizar o pull request da thread",
   "8ea93270a64cab1d": "Pesquisar no conteúdo do projeto…",
   "3a69e037cacc240b": ["Pesquisar no conteúdo dos arquivos de ", ["project"]],

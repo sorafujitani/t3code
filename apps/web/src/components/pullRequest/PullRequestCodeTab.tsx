@@ -1,3 +1,4 @@
+import { isOwnComment, usePullRequestCommentDeletion } from "./usePullRequestCommentDeletion";
 import {
   EMPTY_PULL_REQUEST_DIFF_FOLDS,
   foldAllPullRequestDiffs,
@@ -464,6 +465,7 @@ function PullRequestCodeTab({
   environmentId,
   threadRef = null,
   onOpenFile,
+  onRequestChanges,
   reference,
   detail,
   selectedCommitOid,
@@ -483,6 +485,7 @@ function PullRequestCodeTab({
   scrollerRef: (node: HTMLDivElement | null) => void;
   environmentId: EnvironmentId;
   threadRef?: ScopedThreadRef | null;
+  onRequestChanges?: () => void;
   onOpenFile?: ((source: PullRequestFileSource) => void) | undefined;
   reference: PullRequestRef;
   detail: PullRequestDetailView;
@@ -740,6 +743,34 @@ function PullRequestCodeTab({
     resolve: hostReview.resolve && detail.viewerPermissions.resolve,
   };
   const canCommentOnLines = review.inlineComment && commit === null;
+  const deleteButtonFor = usePullRequestCommentDeletion({
+    detail,
+    environmentId,
+    reference,
+    onRefresh,
+  });
+  const reviewPermitted = useAtomValue(
+    pullRequestEnvironment.submitReview.permissionAtom(environmentId),
+  );
+  const canRequestChanges =
+    reviewPermitted &&
+    detail.state === "open" &&
+    hostReview.verdicts.includes("request-changes") &&
+    detail.viewerPermissions.verdicts.includes("request-changes") &&
+    onRequestChanges !== undefined;
+
+  const requestChanges = canRequestChanges
+    ? (url?: string) => {
+        const store = usePullRequestReviewStore.getState();
+        const summary = store.summaries[reviewKey] ?? "";
+        if (url && !summary.split("\n").includes(url)) {
+          store.setSummary(reviewKey, summary.trim() ? summary + "\n\n" + url : url);
+        } else if (!url && !summary.trim() && detail.provider === "github") {
+          store.setSummary(reviewKey, gt`Please address the inline comments.`);
+        }
+        onRequestChanges();
+      }
+    : undefined;
   const rangeComments = hostReview.rangeComment === true;
   // Agent context is local, so it does not require host comment permission.
   const canSelectLines =
@@ -1312,22 +1343,17 @@ function PullRequestCodeTab({
               deletions={deletions}
               className="font-mono text-2xs"
             />
-            <SharedTooltipTrigger
-              label={gt`Open file`}
-              render={
-                <Button
-                  size="icon-xs"
-                  variant="ghost-muted"
-                  aria-label={gt`Open file`}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    openFile(item.fileDiff);
-                  }}
-                />
-              }
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={(event) => {
+                event.stopPropagation();
+                openFile(item.fileDiff);
+              }}
             >
-              <FileTextIcon className="size-3.5" />
-            </SharedTooltipTrigger>
+              <FileTextIcon aria-hidden className="size-3.5" />
+              <T>View file</T>
+            </Button>
           </span>
         }
       />
@@ -1439,6 +1465,20 @@ function PullRequestCodeTab({
           }),
         )
       }
+      renderCommentActions={(comment, onDeleted) => (
+        <>
+          {requestChanges && !thread.isResolved && comment.url && isOwnComment(detail, comment) ? (
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => requestChanges(comment.url ?? undefined)}
+            >
+              {gt`Request changes`}
+            </Button>
+          ) : null}
+          {deleteButtonFor({ ...comment, kind: "review-comment" }, onDeleted)}
+        </>
+      )}
       canEditComment={(comment) =>
         canEditPullRequestComment(detail, {
           author: comment.author,
@@ -1466,6 +1506,19 @@ function PullRequestCodeTab({
       {...(hidden === undefined ? {} : { hidden })}
     />
   );
+
+  const queueComment = (draft: DraftAnchor, body: string) => {
+    addComment(reviewKey, {
+      id: nextPendingReviewCommentId(),
+      path: draft.path,
+      ...(draft.oldPath === null ? {} : { oldPath: draft.oldPath }),
+      ...(draft.startPosition === undefined ? {} : { startPosition: draft.startPosition }),
+      position: draft.position,
+      body,
+    });
+    setDraft(null);
+    setSelectedLines(null);
+  };
 
   const renderAnnotation = (...[annotation]: CodeViewAnnotationArgs<ReviewAnnotationGroup>) => (
     // Folded resolved conversations alone add no row, so the code reads straight through.
@@ -1495,6 +1548,7 @@ function PullRequestCodeTab({
         <PendingReviewCommentCard
           key={comment.id}
           comment={comment}
+          onRequestChanges={requestChanges ? () => requestChanges() : undefined}
           onRemove={() => removeComment(reviewKey, comment.id)}
         />
       ))}
@@ -1508,17 +1562,30 @@ function PullRequestCodeTab({
           rangeLabel={`${draft.path}:${getReviewPositionAnchor(draft.position).line}`}
           completionScope={canCommentOnLines ? completionScope : null}
           submitLabel={canCommentOnLines ? gt`Add to review` : gt`Add to agent`}
-          {...(canCommentOnLines && onAddToAgentSelection
-            ? {
-                secondaryAction: {
-                  label: gt`Add to agent`,
-                  onAction: (text: string) =>
-                    finishSelection(draft, text, (comment) =>
-                      onAddToAgentSelection({ comment, request: text }),
-                    ),
-                },
-              }
-            : {})}
+          secondaryAction={[
+            ...(canCommentOnLines && onAddToAgentSelection
+              ? [
+                  {
+                    label: gt`Add to agent`,
+                    onAction: (text: string) =>
+                      finishSelection(draft, text, (comment) =>
+                        onAddToAgentSelection({ comment, request: text }),
+                      ),
+                  },
+                ]
+              : []),
+            ...(canCommentOnLines && requestChanges
+              ? [
+                  {
+                    label: gt`Request changes`,
+                    onAction: (body: string) => {
+                      queueComment(draft, body);
+                      requestChanges();
+                    },
+                  },
+                ]
+              : []),
+          ]}
           onCancel={() => {
             setDraft(null);
             setSelectedLines(null);
@@ -1532,16 +1599,7 @@ function PullRequestCodeTab({
               }
               return;
             }
-            addComment(reviewKey, {
-              id: nextPendingReviewCommentId(),
-              path: draft.path,
-              ...(draft.oldPath === null ? {} : { oldPath: draft.oldPath }),
-              ...(draft.startPosition === undefined ? {} : { startPosition: draft.startPosition }),
-              position: draft.position,
-              body,
-            });
-            setDraft(null);
-            setSelectedLines(null);
+            queueComment(draft, body);
           }}
         />
       ) : null}
@@ -2195,23 +2253,15 @@ function PullRequestCodeTab({
           // Headers live in shadow DOM; composedPath crosses that boundary.
           onClickCapture={(event) => {
             const composedPath = event.nativeEvent.composedPath?.() ?? [];
-            let onTitle = false;
             for (const node of composedPath) {
               if (!(node instanceof HTMLElement)) continue;
               if (node instanceof HTMLButtonElement || node instanceof HTMLAnchorElement) {
                 return;
               }
               if (node.hasAttribute("data-viewed-toggle")) return;
-              if (node.hasAttribute("data-title")) onTitle = true;
               if (node.hasAttribute("data-diffs-header")) {
                 const fileKey = getDiffHeaderFileKey(node);
-                if (!fileKey) return;
-                if (onTitle) {
-                  const item = items.find((entry) => entry.id === fileKey);
-                  if (item) openFile(item.fileDiff);
-                } else {
-                  toggleFile(fileKey);
-                }
+                if (fileKey) toggleFile(fileKey);
                 return;
               }
             }

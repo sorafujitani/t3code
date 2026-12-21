@@ -2580,6 +2580,9 @@ export function PullRequestDetailPanel({
                   <PullRequestCodeTab
                     scrollerRef={scrollerRefs.code}
                     onOpenFile={onOpenFile}
+                    onRequestChanges={() =>
+                      setOpenReviewRequest({ mode: "review", verdict: "request-changes" })
+                    }
                     onAddToAgentSelection={addSelectionToAgent}
                     environmentId={environmentId}
                     threadRef={threadRef}

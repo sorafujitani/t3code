@@ -133,7 +133,9 @@ export function getReviewPositionAnchor(position: PullRequestReviewPosition): {
 export function PendingReviewCommentCard({
   comment,
   onRemove,
+  onRequestChanges,
 }: {
+  onRequestChanges?: (() => void) | undefined;
   comment: PendingReviewComment;
   onRemove: () => void;
 }) {
@@ -149,10 +151,15 @@ export function PendingReviewCommentCard({
         <span>
           <T>Pending. Sent when you submit the review</T>
         </span>
+        {onRequestChanges ? (
+          <Button size="xs" variant="outline" className="ml-auto" onClick={onRequestChanges}>
+            {gt`Request changes`}
+          </Button>
+        ) : null}
         <Button
           size="icon-xs"
           variant="ghost"
-          className="ml-auto"
+          className={onRequestChanges ? undefined : "ml-auto"}
           aria-label={gt`Discard this comment`}
           onClick={onRemove}
         >
@@ -246,6 +253,7 @@ export function ReviewThreadCard({
   onAddToChat,
   onReply,
   onLoadMore,
+  renderCommentActions,
   canEditComment,
   onEditComment,
   onToggleResolved,
@@ -271,6 +279,7 @@ export function ReviewThreadCard({
   onAddToChat?: (thread: PullRequestReviewThread) => void;
   onReply: (body: string) => Promise<boolean>;
   onLoadMore: (cursor: string) => Promise<PullRequestThreadCommentsResult | null>;
+  renderCommentActions?: (comment: PullRequestThreadComment, onDeleted: () => void) => ReactNode;
   canEditComment: (comment: PullRequestThreadComment) => boolean;
   onEditComment: (commentId: string, body: string) => Promise<boolean>;
   onToggleResolved: () => void;
@@ -452,6 +461,18 @@ export function ReviewThreadCard({
                   <span>
                     <RelativeTime timestamp={comment.createdAt} />
                   </span>
+                  {editingId !== comment.id
+                    ? renderCommentActions?.(comment, () => {
+                        setLoadedPage((page) =>
+                          page?.threadId === thread.id
+                            ? {
+                                ...page,
+                                comments: page.comments.filter((item) => item.id !== comment.id),
+                              }
+                            : page,
+                        );
+                      })
+                    : null}
                   <PullRequestReactionBar
                     className="ml-auto justify-end"
                     reactions={comment.reactions ?? []}

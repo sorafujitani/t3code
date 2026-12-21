@@ -13727,6 +13727,7 @@
   "641d6a11f72881e1": "Ändrad",
   "95bf8e3208cb4785": "Visad",
   "3f3738530c034958": "Åtgärda i en tråd",
+  "b3be3b581c701429": "Åtgärda kommentarerna i koden.",
   "8f15be5e1d187898": "Läser in fler filer...",
   "7629a52e715e3b44": "Lägg till i granskning",
   "fd84d6dcf86af841": "Lägg till för agent",
@@ -13813,6 +13814,7 @@
   "d4ccbc96f4d05950": "Ändrad",
   "6594b013f63d2a3a": "Visad",
   "687f81dd084a5ab0": "Resten av den här diffen kunde inte läsas in.",
+  "b90ab52961cc0ed8": "Visa fil",
   "cf44cf4e3479ea7a": "Alla commits",
   "d27b1db7f856ec3a": "Den här värden sparar ingen delad uppgift om vilka filer du har läst, så de här bockarna sparas av den här miljön. De följer med dig mellan apparna som är anslutna till den, men värdens eget webbgränssnitt visar dem inte.",
   "25d20be14de81560": [
@@ -15455,6 +15457,8 @@
       }
     ]
   ],
+  "77bbbf4ca1177e81": "Ta bort den här kommentaren från GitHub? Detta kan inte ångras.",
+  "a6ca940483ea8cb2": "Det gick inte att ta bort kommentaren",
   "095a31bac63ac346": "Det gick inte att uppdatera trådens pull request",
   "8ea93270a64cab1d": "Sök i projektets innehåll…",
   "3a69e037cacc240b": ["Sök i filinnehåll i ", ["project"]],
