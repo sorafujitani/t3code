@@ -1,4 +1,5 @@
 import { useGT, useMessages } from "gt-react";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import {
   ChevronRightIcon,
@@ -23,7 +24,11 @@ import {
 
 const TrajectoryPanel = lazy(() => import("./TrajectoryPanel"));
 
-type TimelineTab = "tasks" | "trajectory";
+const TimelineMetrics = lazy(() => import("./TimelineMetrics"));
+
+const TimelineContext = lazy(() => import("./TimelineContext"));
+
+type TimelineTab = "tasks" | "trajectory" | "metrics" | "context";
 
 export function WorkTimelinePanel(props: {
   readonly threadRef: ScopedThreadRef;
@@ -49,6 +54,20 @@ export function WorkTimelinePanel(props: {
     <WorkTimelineBody
       workspaceRoot={props.workspaceRoot}
       snapshot={projectVisibleThreadTimeline(items, resolve)}
+      context={
+        props.visible && (
+          <Suspense fallback={<TimelineNotice title={gt`Loading…`} />}>
+            <TimelineContext key={scopedThreadKey(props.threadRef)} threadRef={props.threadRef} />
+          </Suspense>
+        )
+      }
+      metrics={
+        props.visible && (
+          <Suspense fallback={<TimelineNotice title={gt`Loading…`} />}>
+            <TimelineMetrics key={props.threadRef.threadId} threadRef={props.threadRef} />
+          </Suspense>
+        )
+      }
       trajectory={
         props.visible && (
           <Suspense fallback={<TimelineNotice title={gt`Loading trajectory…`} />}>
@@ -64,12 +83,16 @@ export function WorkTimelineBody(props: {
   readonly workspaceRoot: string;
   readonly snapshot: WorkTimelineSnapshot;
   readonly trajectory?: ReactNode;
+  readonly metrics?: ReactNode;
+  readonly context?: ReactNode;
 }) {
   const [tab, setTab] = useState<TimelineTab>("tasks");
   return (
     <WorkTimelineFrame workspaceRoot={props.workspaceRoot}>
       <TimelineReady
         trajectory={props.trajectory}
+        context={props.context}
+        metrics={props.metrics}
         snapshot={props.snapshot}
         tab={tab}
         onTabChange={setTab}
@@ -101,6 +124,8 @@ function WorkTimelineFrame(props: {
 function TimelineReady(props: {
   readonly snapshot: WorkTimelineSnapshot;
   readonly trajectory?: ReactNode;
+  readonly metrics?: ReactNode;
+  readonly context?: ReactNode;
   readonly tab: TimelineTab;
   readonly onTabChange: (tab: TimelineTab) => void;
 }) {
@@ -139,8 +164,28 @@ function TimelineReady(props: {
             {gt`Trajectory`}
           </TimelineTabButton>
         )}
+        {props.metrics && (
+          <TimelineTabButton
+            selected={props.tab === "metrics"}
+            onClick={() => props.onTabChange("metrics")}
+          >
+            {gt`Metrics`}
+          </TimelineTabButton>
+        )}
+        {props.context && (
+          <TimelineTabButton
+            selected={props.tab === "context"}
+            onClick={() => props.onTabChange("context")}
+          >
+            {gt`Ctx`}
+          </TimelineTabButton>
+        )}
       </div>
-      {props.tab === "trajectory" ? (
+      {props.tab === "context" ? (
+        props.context
+      ) : props.tab === "metrics" ? (
+        props.metrics
+      ) : props.tab === "trajectory" ? (
         props.trajectory
       ) : (
         <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-3">

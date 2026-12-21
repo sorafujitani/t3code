@@ -51,7 +51,10 @@ import * as PullRequestDiffLoader from "./pullRequestDiffHttp.ts";
 import { fetchEnvironmentSessionState, sessionDeniesScope } from "./session.ts";
 import { fetchEnvironmentShellSnapshot } from "./shellSnapshotHttp.ts";
 import * as ThreadSnapshotLoader from "./threadSnapshotHttp.ts";
-import { fetchEnvironmentThreadTranscript } from "./threadTranscriptHttp.ts";
+import {
+  fetchEnvironmentThreadContext,
+  fetchEnvironmentThreadTranscript,
+} from "./threadTranscriptHttp.ts";
 import { fetchEnvironmentBoundedThreadSnapshot } from "./boundedThreadSnapshotHttp.ts";
 import * as BoundedThreadSnapshotHttp from "./boundedThreadSnapshotHttp.ts";
 import { fetchEnvironmentThreadHistoryPage } from "./threadHistoryHttp.ts";
@@ -239,6 +242,15 @@ const LOADERS: ReadonlyArray<{
     response: SHELL,
     expected: SHELL,
     load: fetchEnvironmentShellSnapshot,
+  },
+  {
+    name: "thread context",
+    method: "GET",
+    path: `/api/orchestration/threads/${TRANSCRIPT.threadId}/context`,
+    response: [{ kind: "result", text: "  raw\n" }],
+    expected: [{ kind: "result", text: "  raw\n" }],
+    load: (input: HttpInput) =>
+      fetchEnvironmentThreadContext({ ...input, threadId: TRANSCRIPT.threadId }),
   },
   {
     name: "thread transcript",

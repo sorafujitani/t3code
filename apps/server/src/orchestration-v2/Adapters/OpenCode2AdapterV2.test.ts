@@ -2867,7 +2867,15 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       yield* thread.turn("hi");
       assert.deepInclude(
         harness.providerTurns().findLast((t) => t.completedAt !== null)?.turnTokenUsage,
-        { inputTokens: 4000, cachedInputTokens: 300, cacheCreationTokens: 2500, outputTokens: 40 },
+        {
+          modelRoundTrips: 1,
+          firstInputTokens: 4000,
+          lastInputTokens: 4000,
+          inputTokens: 4000,
+          cachedInputTokens: 300,
+          cacheCreationTokens: 2500,
+          outputTokens: 40,
+        },
       );
     }),
   );

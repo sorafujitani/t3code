@@ -33,6 +33,7 @@ import {
   type OrchestrationV2Run,
   type OrchestrationV2ThreadShellSnapshot,
   type OrchestrationV2ThreadProjection,
+  type ThreadContextBlock,
   type OrchestrationV2ThreadTranscript,
   type OrchestrationV2TurnItem,
   ProjectId,
@@ -473,6 +474,9 @@ export interface ThreadManagementServiceShape {
   ) => Effect.Effect<OrchestrationV2ThreadProjection, Orchestrator.OrchestratorV2Error>;
   readonly getCheckpointContext: Orchestrator.OrchestratorV2["Service"]["getCheckpointContext"];
   readonly getThreadSnapshot: Orchestrator.OrchestratorV2["Service"]["getThreadSnapshot"];
+  readonly getThreadContext: (
+    threadId: ThreadId,
+  ) => Effect.Effect<readonly ThreadContextBlock[] | null, Orchestrator.OrchestratorV2Error>;
   readonly getThreadTranscript: (
     threadId: ThreadId,
   ) => Effect.Effect<
@@ -777,6 +781,37 @@ const make = Effect.gen(function* () {
     );
   // Full-thread exports can otherwise hold every SQLite reader and stall ordinary thread opens.
   const transcriptExportPermits = yield* Semaphore.make(2);
+  const getThreadContext = Effect.fn("ThreadManagementService.getThreadContext")(function* (
+    threadId: ThreadId,
+  ) {
+    const { thread, providerThreads } = yield* orchestrator.getThreadRecords(threadId, [
+      "providerThreads",
+    ]);
+    const providerThread = providerThreads.find(
+      (entry) => entry.id === thread.activeProviderThreadId && entry.appThreadId === threadId,
+    );
+    if (thread.deletedAt !== null || providerThread?.providerSessionId == null) return null;
+    const session = yield* sessions
+      .get(providerThread.providerSessionId)
+      .pipe(Effect.orElseSucceed(() => Option.none()));
+    if (
+      Option.isNone(session) ||
+      session.value.instanceId !== providerThread.providerInstanceId ||
+      !session.value.readThreadContext
+    )
+      return null;
+    const blocks = yield* session.value.readThreadContext({ providerThread }).pipe(
+      Effect.timeout("15 seconds"),
+      Effect.orElseSucceed(() => null),
+    );
+    if (!blocks?.length) return null;
+    let bytes = 0;
+    for (const block of blocks) {
+      bytes += Buffer.byteLength(block.text) + Buffer.byteLength(block.name ?? "");
+      if (bytes > PROVIDER_SEND_TURN_MAX_FILE_BYTES) return null;
+    }
+    return blocks;
+  }, transcriptExportPermits.withPermits(1));
   const getThreadTranscript = Effect.fn("orchestrationV2.threadManagement.getThreadTranscript")(
     function* (threadId: ThreadId) {
       yield* ensureProjectionTranscript(threadId);
@@ -2226,6 +2261,7 @@ const make = Effect.gen(function* () {
     getThreadProjection,
     getCheckpointContext,
     getThreadSnapshot,
+    getThreadContext,
     getThreadTranscript,
     getThreadSnapshotWindow,
     getProjectThreadRecords,

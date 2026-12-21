@@ -2611,6 +2611,21 @@ export const OrchestrationV2ThreadProjection = Schema.Struct({
 });
 export type OrchestrationV2ThreadProjection = typeof OrchestrationV2ThreadProjection.Type;
 
+export const ThreadContextBlock = Schema.Struct({
+  kind: Schema.Literals([
+    "instructions",
+    "tools",
+    "user",
+    "assistant",
+    "call",
+    "result",
+    "summary",
+  ]),
+  name: Schema.optional(Schema.String),
+  text: Schema.String,
+});
+export type ThreadContextBlock = typeof ThreadContextBlock.Type;
+
 export const OrchestrationV2ThreadTranscript = Schema.Struct({
   threadId: ThreadId,
   title: Schema.String,

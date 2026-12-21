@@ -1,3 +1,4 @@
+import { codexContext, readSessionContext } from "./SessionContext.ts";
 import {
   recordCodexSteers,
   type CodexSteerState,
@@ -23,6 +24,7 @@ import {
   getCodexTurnAccumulator,
   accumulateCodexTurnTokenUsage,
   completeCodexTurnTokenUsage,
+  codexTurnUsageSnapshot,
   type CodexTurnTokenUsageState,
 } from "../../provider/CodexTurnTokenUsage.ts";
 import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapshot";
@@ -5910,11 +5912,8 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
 
         yield* client.handleServerNotification("thread/tokenUsage/updated", (payload) =>
           Effect.gen(function* () {
-            accumulateCodexTurnTokenUsage(
-              usageStateForThread(payload.threadId),
-              payload.turnId,
-              payload.tokenUsage,
-            );
+            const usageState = usageStateForThread(payload.threadId);
+            accumulateCodexTurnTokenUsage(usageState, payload.turnId, payload.tokenUsage);
             const context = yield* awaitActiveTurn(payload.turnId);
             if (context === undefined) {
               return;
@@ -5938,6 +5937,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 status: "running",
                 startedAt: context.startedAt,
                 completedAt: null,
+                turnTokenUsage: codexTurnUsageSnapshot(usageState, payload.turnId),
                 tokenUsage: codexProviderTurnTokenUsage(
                   payload.tokenUsage,
                   DateTime.formatIso(now),
@@ -10603,6 +10603,28 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               }
             }),
           },
+          readThreadContext: Effect.fn("CodexAdapterV2.readThreadContext")(
+            function* ({ providerThread }) {
+              const threadId = yield* getNativeThreadId(providerThread);
+              const { thread } = yield* ensureInitialized.pipe(
+                Effect.andThen(client.request("thread/read", { threadId, includeTurns: false })),
+                withAppServerDeadline("thread/read"),
+              );
+              if (thread.id !== threadId || !thread.path) return null;
+              return yield* readSessionContext(fileSystem, thread.path, codexContext(threadId));
+            },
+            (effect, { providerThread }) =>
+              effect.pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new ProviderAdapter.ProviderAdapterReadThreadSnapshotError({
+                      driver: CODEX_PROVIDER,
+                      providerThreadId: providerThread.id,
+                      cause,
+                    }),
+                ),
+              ),
+          ),
           readThreadSnapshot: Effect.fn("CodexAdapterV2.readThreadSnapshot")(
             function* (threadInput) {
               const threadId = yield* getNativeThreadId(threadInput.providerThread);

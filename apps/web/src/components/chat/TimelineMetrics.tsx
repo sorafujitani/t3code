@@ -1,0 +1,298 @@
+import { toServerClock } from "@t3tools/client-runtime/clock";
+import { useNowSecond } from "~/hooks/useNowSecond";
+import type { ScopedThreadRef } from "@t3tools/contracts";
+import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { useGT, useMessages } from "gt-react";
+import { useState } from "react";
+import { Button } from "~/components/ui/button";
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from "~/components/ui/select";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
+import { cn } from "~/lib/utils";
+import { useQuietThreadProjection, useThreadHistory } from "~/state/entities";
+import { threadEnvironment } from "~/state/threads";
+import { useAtomCommand } from "~/state/use-atom-command";
+import { timelineMetrics } from "./TimelineMetrics.logic";
+
+function Meter({ share, color }: { share: number; color: string }) {
+  return (
+    <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-muted">
+      <div className={cn("h-full rounded-full", color)} style={{ width: `${share * 100}%` }} />
+    </div>
+  );
+}
+
+function Value({ label, value, color }: { label: string; value: string; color?: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-2">
+      <dt className="flex items-center gap-1.5 text-muted-foreground">
+        {color && <span aria-hidden className={cn("size-2 shrink-0 rounded-sm", color)} />}
+        {label}
+      </dt>
+      <dd className="font-medium">{value}</dd>
+    </div>
+  );
+}
+
+export default function TimelineMetrics({ threadRef }: { threadRef: ScopedThreadRef }) {
+  const gt = useGT();
+  const locale = useFormattingLocale();
+  const projection = useQuietThreadProjection(threadRef)?.projection;
+  const history = useThreadHistory(threadRef);
+  const load = useAtomCommand(threadEnvironment.loadEarlierHistory, { reportFailure: false });
+  const [scope, setScope] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (!projection) return null;
+  const data = timelineMetrics(projection, scope);
+  const { tokens, selected, anchor } = data;
+  const number = (n: number | null) => (n === null ? "–" : n.toLocaleString(locale));
+  const percent = (n: number | null) =>
+    n === null ? "–" : n.toLocaleString(locale, { style: "percent", maximumFractionDigits: 1 });
+  const rate = data.scored ? data.passed / data.scored : null;
+  const loadMore = async (workAnchorId?: string) => {
+    setLoading(true);
+    setFailed(false);
+    try {
+      const result = await load({
+        environmentId: threadRef.environmentId,
+        input: { threadId: threadRef.threadId, ...(workAnchorId ? { workAnchorId } : {}) },
+      });
+      setFailed(result._tag === "Failure" || result.value._tag === "error");
+    } catch {
+      setFailed(true);
+    }
+    setLoading(false);
+  };
+  const all = gt`All loaded turns`;
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col text-xs tabular-nums">
+      <div className="border-b px-3 py-2">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <Select value={selected?.id ?? ""} onValueChange={(value) => setScope(value ?? "")}>
+              <SelectTrigger size="compact" aria-label={gt`Metrics`}>
+                <SelectValue>
+                  {selected ? gt`Turn ${{ number: selected.ordinal }}` : all}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup alignItemWithTrigger={false}>
+                <SelectItem value="">{all}</SelectItem>
+                {data.runs.toReversed().map((run) => (
+                  <SelectItem key={run.id} value={run.id}>
+                    <span className="block max-w-72 truncate">
+                      {gt`Turn ${{ number: run.ordinal }}`} ·{" "}
+                      {data.prompts.get(run.id) || run.modelSelection.model}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          </div>
+          {data.live && (
+            <span role="status" className="flex items-center gap-1.5 text-muted-foreground">
+              <span className="size-1.5 rounded-full bg-success" />
+              {gt`In progress`}
+            </span>
+          )}
+        </div>
+        {selected && (
+          <p className="mt-1 truncate text-muted-foreground">
+            {data.prompts.get(selected.id) || selected.modelSelection.model}
+          </p>
+        )}
+      </div>
+      <div key={selected?.id} className="min-h-0 flex-1 divide-y overflow-y-auto px-3">
+        {(anchor || history.hasMoreHistory || failed || history.error) && (
+          <div className="flex flex-wrap items-center gap-1 py-2">
+            {anchor && (
+              <Button
+                variant="outline"
+                size="micro"
+                disabled={loading || history.loading}
+                onClick={() => void loadMore(anchor)}
+              >{gt`Load grouped work`}</Button>
+            )}
+            {history.hasMoreHistory && (
+              <Button
+                variant="outline"
+                size="micro"
+                disabled={loading || history.loading}
+                onClick={() => void loadMore()}
+              >{gt`Load older records`}</Button>
+            )}
+            {(failed || history.error) && (
+              <p
+                role="alert"
+                className="text-destructive"
+              >{gt`Could not load history. Try again.`}</p>
+            )}
+          </div>
+        )}
+        {!data.turns ? (
+          <p className="py-3 text-muted-foreground">{gt`No records yet.`}</p>
+        ) : (
+          <>
+            <dl className="grid grid-cols-3 gap-2 py-3">
+              {[
+                [gt`Turns`, number(data.turns)],
+                [
+                  gt`LLM round trips`,
+                  tokens.incompleteTrips && tokens.trips !== null
+                    ? `≥${number(tokens.trips)}`
+                    : number(tokens.trips),
+                ],
+                [gt`Tool calls`, anchor ? `≥${number(data.tools)}` : number(data.tools)],
+              ].map(([label, value]) => (
+                <div key={label} className="flex flex-col-reverse justify-end gap-0.5">
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd className="text-lg font-semibold">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <section className="space-y-2 py-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className="font-medium">{gt`Pass rate`}</h3>
+                <div className="flex items-baseline gap-2">
+                  {data.scored > 0 && (
+                    <span className="text-muted-foreground">
+                      {data.passed} / {data.scored}
+                    </span>
+                  )}
+                  <strong className="text-sm">{percent(rate)}</strong>
+                </div>
+              </div>
+              {rate !== null && <Meter share={rate} color="bg-success" />}
+              <p className="text-muted-foreground">{gt`Each detected check must pass on its last run. Unverified turns are excluded.`}</p>
+              {data.checks.length > 0 && (
+                <details>
+                  <summary className="cursor-pointer font-medium">
+                    {gt`Checks`} ({data.checks.length})
+                  </summary>
+                  <ul className="mt-2 space-y-1.5">
+                    {data.checks.toReversed().map(({ ordinal, command, passed }) => (
+                      <li
+                        key={JSON.stringify([ordinal, command])}
+                        className="flex items-baseline gap-2"
+                      >
+                        <span className="shrink-0 text-muted-foreground">#{ordinal}</span>
+                        <code className="min-w-0 flex-1 break-all">{command}</code>
+                        <span
+                          className={cn(
+                            "shrink-0",
+                            passed === null
+                              ? "text-muted-foreground"
+                              : passed
+                                ? "text-success"
+                                : "text-destructive",
+                          )}
+                        >
+                          {passed === null ? "–" : passed ? gt`Passed` : gt`Failed`}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </section>
+            <section className="space-y-2 py-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className="font-medium">{gt`Tokens`}</h3>
+                <span>
+                  {gt`Cache hit rate`}{" "}
+                  <strong className="ml-1 text-sm">{percent(tokens.hit)}</strong>
+                </span>
+              </div>
+              {tokens.hit !== null && <Meter share={tokens.hit} color="bg-sky-500" />}
+              <dl className="space-y-1.5">
+                <Value label={gt`Input including cache`} value={number(tokens.input)} />
+                <div className="space-y-1.5 border-l pl-3">
+                  <Value label={gt`Cache read`} value={number(tokens.read)} />
+                  <Value label={gt`Cache write`} value={number(tokens.write)} />
+                </div>
+                <Value label={gt`Output`} value={number(tokens.output)} />
+                {tokens.first !== undefined &&
+                  tokens.last !== undefined &&
+                  (data.turns > 1 || (tokens.trips ?? 0) > 1) && (
+                    <Value
+                      label={gt`First → last input`}
+                      value={`${number(tokens.first)} → ${number(tokens.last)}`}
+                    />
+                  )}
+              </dl>
+              {tokens.partial && (
+                <p className="text-muted-foreground">{gt`Usage is incomplete. Only reported values are shown.`}</p>
+              )}
+            </section>
+            {data.clocks.length ? (
+              <LiveTiming data={data} threadRef={threadRef} />
+            ) : (
+              <Timing data={data} now={0} />
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+type Metrics = ReturnType<typeof timelineMetrics>;
+
+function LiveTiming({ data, threadRef }: { data: Metrics; threadRef: ScopedThreadRef }) {
+  const now = toServerClock(threadRef.environmentId, useNowSecond());
+  return <Timing data={data} now={now} />;
+}
+
+function Timing({ data, now }: { data: Metrics; now: number }) {
+  const gt = useGT();
+  const resolve = useMessages();
+  let total = data.duration;
+  let toolTime = data.toolMs;
+  for (const clock of data.clocks) {
+    const delta = Math.max(0, now - (clock.since ?? now));
+    total += delta;
+    if (clock.toolRunning) toolTime += delta;
+  }
+  const duration = (ms: number | null) =>
+    ms === null ? "–" : ms === 0 ? gt`${{ ms: 0 }}ms` : formatDuration(ms, resolve);
+  return (
+    <section className="space-y-2 py-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="font-medium">{gt`Elapsed time`}</h3>
+        <strong className="text-sm">{duration(data.timed ? total : null)}</strong>
+      </div>
+      {total > 0 && <Meter share={toolTime / total} color="bg-violet-500" />}
+      <dl className="space-y-1.5">
+        <Value
+          color="bg-violet-500"
+          label={gt`Tool execution`}
+          value={duration(data.timed ? toolTime : null)}
+        />
+        <Value
+          color="bg-muted"
+          label={gt`Model and other waits`}
+          value={duration(data.timed ? total - toolTime : null)}
+        />
+        {data.tokens.apiMs !== null && (
+          <Value label={gt`Reported model API time`} value={duration(data.tokens.apiMs)} />
+        )}
+      </dl>
+      {data.timed !== data.turns && (
+        <p className="text-muted-foreground">{gt`Turns with complete timing: ${{ count: data.timed }} / ${{ total: data.turns }}`}</p>
+      )}
+      {data.slowest && (
+        <div className="space-y-1 rounded-md bg-muted/50 p-2">
+          <dl>
+            <Value label={gt`Longest command`} value={duration(data.slowest.ms)} />
+          </dl>
+          <code className="block max-h-24 overflow-y-auto break-all">{data.slowest.command}</code>
+        </div>
+      )}
+    </section>
+  );
+}

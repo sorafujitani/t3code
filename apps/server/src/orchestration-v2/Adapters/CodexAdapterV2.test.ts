@@ -65,6 +65,8 @@ import {
   type FakeCodexClientOptions,
 } from "./CodexFakeClient.ts";
 
+import { codexContext } from "./SessionContext.ts";
+
 const layerAdapterTest = AdapterHarness.testLayer();
 const isProviderAdapterEventStreamError = Schema.is(
   ProviderAdapter.ProviderAdapterEventStreamError,
@@ -75,6 +77,39 @@ const decodeTurnCompletedNotification = Schema.decodeEffect(
 );
 
 describe("CodexAdapterV2 context usage", () => {
+  it("keeps only the replacement history and subsequent non-rewound Codex items", () => {
+    const reader = codexContext("current");
+    const user = (text: string) => ({
+      type: "message",
+      role: "user",
+      content: [{ type: "input_text", text }],
+    });
+    reader.push({
+      type: "session_meta",
+      payload: { id: "current", base_instructions: { text: "rules" } },
+    });
+    reader.push({ type: "response_item", payload: user("discarded") });
+    reader.push({ type: "compacted", payload: { replacement_history: [user("kept")] } });
+    reader.push({
+      type: "response_item",
+      payload: {
+        type: "custom_tool_call_output",
+        output: [
+          { type: "input_text", text: " raw\n" },
+          { type: "input_image", image_url: "excluded" },
+        ],
+      },
+    });
+    reader.push({ type: "event_msg", payload: { type: "task_started" } });
+    reader.push({ type: "response_item", payload: user("rewound") });
+    reader.push({ type: "event_msg", payload: { type: "thread_rolled_back", num_turns: 1 } });
+    assert.deepEqual(reader.result(), [
+      { kind: "instructions", text: "rules" },
+      { kind: "user", text: "kept" },
+      { kind: "result", text: " raw\n" },
+    ]);
+  });
+
   it("uses the current context rather than cumulative processed tokens", () => {
     const usage = CodexAdapterV2.codexProviderTurnTokenUsage(
       {
@@ -1789,6 +1824,13 @@ describe("CodexAdapterV2 model, approvals, MCP & steering", () => {
           .find((event) => event.providerTurn.tokenUsage !== undefined)?.providerTurn;
         assert.equal(contextTurn?.runAttemptId, turn.attemptId);
         assert.equal(contextTurn?.tokenUsage?.usedTokens, 15);
+        assert.deepInclude(contextTurn?.turnTokenUsage, {
+          usageStatus: "partial",
+          modelRoundTrips: 1,
+          inputTokens: 10,
+          cachedInputTokens: 2,
+          outputTokens: 5,
+        });
         assert.equal(contextTurn?.tokenUsage?.maxTokens, 200_000);
         const completed = harness
           .eventsOf("provider_turn.updated")
@@ -1797,6 +1839,9 @@ describe("CodexAdapterV2 model, approvals, MCP & steering", () => {
           usageStatus: "complete",
           usageScope: "main_agent",
           hasSubagents: false,
+          modelRoundTrips: 1,
+          firstInputTokens: 10,
+          lastInputTokens: 10,
           inputTokens: 10,
           cachedInputTokens: 2,
           outputTokens: 5,

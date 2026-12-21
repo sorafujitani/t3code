@@ -1,4 +1,5 @@
 import {
+  AuthFilesystemReadScope,
   AuthOrchestrationReadScope,
   EnvironmentHttpApi,
   OrchestrationV2ThreadBoundedSnapshot,
@@ -245,6 +246,27 @@ export const layer = HttpApiBuilder.group(
             traceLocalHandlerWork,
           );
           return HttpServerResponse.stream(body, { contentType: "application/json" });
+        }),
+      )
+      .handle(
+        "threadContext",
+        Effect.fn("environment.orchestration.threadContext")(function* (args) {
+          yield* annotateEnvironmentRequest(args.endpoint.identifier);
+          yield* requireEnvironmentScope(AuthOrchestrationReadScope);
+          yield* requireEnvironmentScope(AuthFilesystemReadScope);
+          return yield* threadManagement.getThreadContext(args.params.threadId).pipe(
+            traceLocalHandlerWork,
+            Effect.catch(
+              Effect.fnUntraced(function* (error) {
+                if (isThreadNotFound(error))
+                  return yield* failEnvironmentNotFound("thread_not_found");
+                return yield* failEnvironmentInternal(
+                  "orchestration_thread_snapshot_failed",
+                  error,
+                );
+              }),
+            ),
+          );
         }),
       )
       .handle(

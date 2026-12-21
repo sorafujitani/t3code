@@ -2947,7 +2947,7 @@ describe("PiAdapterV2", () => {
   piTest(
     "reads a thread snapshot from pi's active branch",
     Effect.gen(function* () {
-      const { fake, thread } = yield* openPi();
+      const { fake, thread, harness } = yield* openPi();
       fake.queueMessages({
         messages: [
           { role: "user", content: "hello pi", timestamp: 1700000000000 },
@@ -2967,6 +2967,45 @@ describe("PiAdapterV2", () => {
           { role: "assistant", text: "hello back" },
         ],
       );
+      fake.queueMessages({
+        messages: [
+          {
+            role: "system",
+            content: "base",
+            sections: { cwd: "old", stale: "removed" },
+            toolsAdded: [{ name: "write" }],
+          },
+          {
+            role: "system",
+            content: "",
+            sections: { cwd: "new", stale: null },
+            toolsRemoved: [{ name: "write" }],
+            toolsAdded: [{ name: "read" }],
+          },
+          { role: "compactionSummary", summary: "retained" },
+          { role: "bashExecution", excludeFromContext: true, output: "excluded" },
+          {
+            role: "assistant",
+            content: [{ type: "toolCall", name: "read", arguments: { path: "a" } }],
+          },
+          {
+            role: "toolResult",
+            toolName: "read",
+            content: [{ type: "text", text: "  raw\ntext  " }],
+          },
+        ],
+      });
+      const blocks = yield* harness.session.readThreadContext!({
+        providerThread: thread.currentProviderThread(),
+      });
+      assert.deepEqual(blocks, [
+        { kind: "instructions", text: "base" },
+        { kind: "instructions", name: "cwd", text: "new" },
+        { kind: "tools", name: "read", text: '{"name":"read"}' },
+        { kind: "summary", text: "retained" },
+        { kind: "call", name: "read", text: '{"path":"a"}' },
+        { kind: "result", name: "read", text: "  raw\ntext  " },
+      ]);
     }),
   );
 

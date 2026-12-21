@@ -40,6 +40,9 @@ describe("billable native turn usage", () => {
       usageStatus: "complete",
       usageScope: "main_agent",
       hasSubagents: false,
+      modelRoundTrips: 2,
+      firstInputTokens: 10,
+      lastInputTokens: 20,
       inputTokens: 30,
       cachedInputTokens: 15,
       outputTokens: 8,
@@ -124,8 +127,8 @@ describe("billable native turn usage", () => {
           true,
           status,
           [
-            { input_tokens: 100, cache_read_input_tokens: 40, output_tokens: 20 },
-            { input_tokens: 5, cache_read_input_tokens: 2, output_tokens: 3 },
+            { usage: { input_tokens: 100, cache_read_input_tokens: 40, output_tokens: 20 } },
+            { usage: { input_tokens: 5, cache_read_input_tokens: 2, output_tokens: 3 } },
           ],
         ),
       ).toEqual({
@@ -164,7 +167,7 @@ describe("billable native turn usage", () => {
         { subtype: "success", usage: { input_tokens: 5, output_tokens: 3 } },
         false,
         "completed",
-        [{ input_tokens: 4, output_tokens: 2 }],
+        [{ usage: { input_tokens: 4, output_tokens: 2 } }],
       ),
     ).toMatchObject({ usageStatus: "complete", inputTokens: 9, outputTokens: 5 });
   });

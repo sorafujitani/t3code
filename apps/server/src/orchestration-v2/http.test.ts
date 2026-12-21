@@ -246,6 +246,15 @@ it.effect("exports full history with size, scope, and missing-thread checks", ()
         Effect.flip,
       );
 
+    const contextResponse = yield* Effect.promise(() =>
+      handler(
+        new Request(`http://localhost/api/orchestration/threads/${thread.id}/context`, {
+          headers: { [ORCHESTRATION_PROTOCOL_HEADER]: ORCHESTRATION_PROTOCOL_VERSION_TEXT },
+        }),
+      ),
+    );
+    expect(contextResponse.status).toBe(403);
+
     const emptyResponse = yield* read(thread.id);
     expect(emptyResponse.status).toBe(200);
     expect(

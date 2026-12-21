@@ -1,3 +1,4 @@
+import { claudeContext, readSessionContext } from "./SessionContext.ts";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import {
   compactDynamicToolOutput,
@@ -47,6 +48,7 @@ import {
   claudeModelLedger,
   claudeReportedContextWindow,
   claudeReportedContextWindows,
+  claudeUsageSegment,
   normalizeClaudeTurnTokenUsage,
   type ClaudeLedgerUsage,
   type ClaudeModelLedger,
@@ -387,6 +389,63 @@ function claudeProviderTurnTokenUsage(
 }
 
 type ClaudeMessageUsage = Parameters<typeof claudeProviderTurnTokenUsage>[0];
+
+// Streaming updates replace a message's counters. The terminal SDK result replaces this estimate.
+function makeClaudeLiveUsage() {
+  const totals = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheCreationTokens: 0 };
+  const messages = new Map<string, typeof totals>();
+  let firstId: string | undefined;
+  let lastId: string | undefined;
+  return {
+    update(id: string, usage: ClaudeMessageUsage) {
+      const next = {
+        inputTokens: claudeMessageInputTokens(usage),
+        outputTokens: optionalClaudeUsageTokenCount(usage.output_tokens) ?? 0,
+        cachedInputTokens: optionalClaudeUsageTokenCount(usage.cache_read_input_tokens) ?? 0,
+        cacheCreationTokens: optionalClaudeUsageTokenCount(usage.cache_creation_input_tokens) ?? 0,
+      };
+      const previous = messages.get(id);
+      for (const field of [
+        "inputTokens",
+        "outputTokens",
+        "cachedInputTokens",
+        "cacheCreationTokens",
+      ] as const) {
+        totals[field] += next[field] - (previous?.[field] ?? 0);
+      }
+      if (!previous) {
+        firstId ??= id;
+        lastId = id;
+      }
+      messages.set(id, next);
+    },
+    finish(usage: ReturnType<typeof normalizeClaudeTurnTokenUsage>) {
+      return messages.size === usage.modelRoundTrips && totals.inputTokens === usage.inputTokens
+        ? { ...usage, ...this.range() }
+        : usage;
+    },
+    range() {
+      return firstId && lastId
+        ? {
+            firstInputTokens: messages.get(firstId)?.inputTokens,
+            lastInputTokens: messages.get(lastId)?.inputTokens,
+          }
+        : {};
+    },
+    snapshot(hasSubagents: boolean) {
+      return messages.size
+        ? {
+            ...totals,
+            ...this.range(),
+            hasSubagents,
+            modelRoundTrips: messages.size,
+            usageStatus: "partial" as const,
+            usageScope: "main_agent" as const,
+          }
+        : undefined;
+    },
+  };
+}
 
 // message_delta usage is per-message cumulative; null or absent fields retain message_start values and zeros replace them.
 function mergeClaudeStreamUsage(
@@ -6131,6 +6190,7 @@ interface ActiveClaudeTurnContext {
     >;
     cutOff?: boolean;
   };
+  readonly liveUsage: ReturnType<typeof makeClaudeLiveUsage>;
   // Snapshots repeat message_start input, sometimes as zeros, so only fill gaps in streamed usage.
   // Compaction clears usage without forgetting the root request.
   // `requestedAt` starts the request's prompt cache lifetime.
@@ -6158,7 +6218,7 @@ interface ActiveClaudeTurnContext {
   // The title a `session_title_changed` frame reported; a `/rename` result applies it to the thread.
   nativeSessionTitle: string | null;
   // Steers end segments whose usage is excluded from the final result; bill them too, oldest first.
-  readonly steeredSegmentUsage: Array<SDKResultMessage["usage"]>;
+  readonly steeredSegmentUsage: Array<ReturnType<typeof claudeUsageSegment>>;
   // Set as finalization starts: a steer admitted later would stay pending
   // forever, so it fails and the orchestrator follows up instead.
   steersClosed: boolean;
@@ -7878,6 +7938,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 );
           if ("inputTokens" in tokenUsage) {
             if (tokenUsage.inputTokens <= 0) return;
+            if (typeof usage !== "number" && context.streamUsage) {
+              context.liveUsage.update(context.streamUsage.messageId, usage);
+            }
             context.compactionTokens = undefined;
           }
           // Marked before any await, so concurrent usage updates start one read.
@@ -7935,6 +7998,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               startedAt: context.startedAt,
               completedAt: null,
               tokenUsage,
+              turnTokenUsage: context.liveUsage.snapshot(
+                context.subagentsByTaskId.size > 0 || context.subagentsByToolUseId.size > 0,
+              ),
               ...(context.executedModel === undefined ? {} : { model: context.executedModel }),
             },
           });
@@ -11121,7 +11187,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             );
             assistant.fallbackText = "";
           }
-          context.steeredSegmentUsage.push(context.heldResult.usage);
+          context.steeredSegmentUsage.push(claudeUsageSegment(context.heldResult));
           context.steeredLedgerUsage = addClaudeLedgerUsage(
             context.steeredLedgerUsage,
             resultLedgerUsage.get(context.heldResult),
@@ -11566,23 +11632,25 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                     completedAt: input.completedAt,
                   }),
                   ...(promptDropped ? { promptDropped: true as const } : {}),
-                  turnTokenUsage: normalizeClaudeTurnTokenUsage(
-                    input.result,
-                    input.context.subagentsByTaskId.size > 0 ||
-                      input.context.subagentsByToolUseId.size > 0,
-                    input.status,
-                    input.context.steeredSegmentUsage,
-                    {
-                      rootModels: input.context.rootModels,
-                      ...(input.result === undefined
-                        ? {}
-                        : {
-                            ledger: addClaudeLedgerUsage(
-                              input.context.steeredLedgerUsage,
-                              resultLedgerUsage.get(input.result),
-                            ),
-                          }),
-                    },
+                  turnTokenUsage: input.context.liveUsage.finish(
+                    normalizeClaudeTurnTokenUsage(
+                      input.result,
+                      input.context.subagentsByTaskId.size > 0 ||
+                        input.context.subagentsByToolUseId.size > 0,
+                      input.status,
+                      input.context.steeredSegmentUsage,
+                      {
+                        rootModels: input.context.rootModels,
+                        ...(input.result === undefined
+                          ? {}
+                          : {
+                              ledger: addClaudeLedgerUsage(
+                                input.context.steeredLedgerUsage,
+                                resultLedgerUsage.get(input.result),
+                              ),
+                            }),
+                      },
+                    ),
                   ),
                 },
               }),
@@ -14172,7 +14240,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                   completedAt,
                 });
               }
-              context.steeredSegmentUsage.push(message.usage);
+              context.steeredSegmentUsage.push(claudeUsageSegment(message));
               context.steeredLedgerUsage = addClaudeLedgerUsage(
                 context.steeredLedgerUsage,
                 resultLedgerUsage.get(message),
@@ -16136,6 +16204,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 snapshots: new Set(),
                 blocks: new Map(),
               },
+              liveUsage: makeClaudeLiveUsage(),
               streamUsage: null,
               compactionTokens: undefined,
               toolCalls: new Map(),
@@ -17790,6 +17859,31 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                         requestId: requestInput.requestId,
                         cause,
                       }),
+                ),
+              ),
+          ),
+          readThreadContext: Effect.fn("ClaudeAdapterV2.readThreadContext")(
+            function* ({ providerThread }) {
+              const nativeId = resolveAdoptedNativeThreadId(
+                yield* getNativeThreadId(providerThread),
+              );
+              const path = yield* locateClaudeTranscript(nativeId);
+              if (!path) return null;
+              return yield* readSessionContext(
+                fileSystem,
+                path,
+                claudeContext(yield* getNativeConversationHeadId(providerThread)),
+              );
+            },
+            (effect, { providerThread }) =>
+              effect.pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new ProviderAdapter.ProviderAdapterReadThreadSnapshotError({
+                      driver: CLAUDE_PROVIDER,
+                      providerThreadId: providerThread.id,
+                      cause,
+                    }),
                 ),
               ),
           ),
