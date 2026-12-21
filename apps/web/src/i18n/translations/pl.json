@@ -15843,6 +15843,8 @@
   "44b65fb5f641b6fd": ["Nie udało się poprosić ", ["logins"], " o przegląd"],
   "c81c997e722aef52": ["Nie udało się wycofać prośby o przegląd do ", ["logins"]],
   "52cc62b0f93983f8": "Host odmówił. Sprawdź, czy masz dostęp do zapisu w tym repozytorium i czy te osoby wciąż mają do niego dostęp.",
+  "90f080e6b199c90b": "Poproszono o recenzję",
+  "5b01f7c1f72f3686": ["Ponownie poproś użytkownika ", ["login"], " o recenzję"],
   "012ee99f555bf037": "Zażądaj przeglądu",
   "eeb5b2248e1ba3db": "Poproszenie kogoś o przegląd wymaga dostępu do zapisu w tym repozytorium",
   "da4bc0f2539f6270": "Szukaj osób z dostępem",
@@ -16255,6 +16257,7 @@
   "bffbde386696893e": "Nie udało się zapisać opisu",
   "0ef3723cf80d8aa9": "Nie udało się zapisać komentarza",
   "ee7d53813ea9aa39": "Otwórz komentarz na hoście",
+  "cfee8f5e5fa679de": "Kopiuj link do komentarza",
   "bc8ccbc339c3b31e": [
     [
       "count",
@@ -16268,6 +16271,7 @@
     ]
   ],
   "801cd3f59a6edbbd": "Napraw",
+  "20c83b48a198fdc3": ["Nierozwiązane (", ["count"], ")"],
   "0887eae742bd79c9": [
     [
       "count",
@@ -16307,6 +16311,7 @@
     ]
   ],
   "f7551c16659295e4": ["Komentarze (", ["count"], ")"],
+  "524502dc5c16f66c": "Pokaż wszystkie komentarze",
   "d2c79b84220983ed": "Filtruj komentarze",
   "3ce1cc488235b668": [
     [
@@ -16371,6 +16376,7 @@
   "f939b7f9017d62b6": "Pokaż",
   "2e3383ea80b314bd": "Komentarze botów",
   "5d74e0f8203d214e": "Rozwiązane lub odrzucone",
+  "6336971156697bdd": "Brak nierozwiązanych wątków.",
   "98707f319f98bb28": "Brak komentarzy.",
   "3c9a17a702c9f5e4": [
     "Pokaż tylko ",

@@ -56,7 +56,11 @@ import { msg, T, useGT, useMessages, Var, select, plural, part, type Msg } from 
 import { m } from "~/i18n/messages";
 
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
-import { type PullRequestDetailTab, useRightPanelStore } from "~/rightPanelStore";
+import {
+  type PullRequestDetailTab,
+  type PullRequestFileSource,
+  useRightPanelStore,
+} from "~/rightPanelStore";
 import { useEnvironmentSettings } from "~/hooks/useSettings";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
@@ -131,7 +135,11 @@ import type { PullRequestAgentSelectionInput } from "./PullRequestCodeTab";
 import { openOnHostLabel } from "./pullRequestLinkContextMenu";
 import { PullRequestMarkdownContext } from "./PullRequestMarkdown";
 import { pullRequestMarkdownExtensions } from "./pullRequestMarkdown.logic";
-import { PullRequestComposer } from "./PullRequestComposer";
+import {
+  PullRequestComposer,
+  PullRequestReviewMenu,
+  type PullRequestComposerRequest,
+} from "./PullRequestComposer";
 import { PullRequestChecksTab, PullRequestSummaryTab } from "./PullRequestSummaryTab";
 import { PullRequestTimelineTab } from "./PullRequestTimelineTab";
 import {
@@ -407,6 +415,7 @@ export function PullRequestDetailPanel({
   onBack,
   onSelectPullRequest,
   onGuideShown,
+  onOpenFile,
   revealUrl,
   onRevealSettled,
   initialTab = "summary",
@@ -435,6 +444,7 @@ export function PullRequestDetailPanel({
   composerDraftTarget?: ScopedThreadRef | DraftId;
   onBack?: (() => void) | undefined;
   onGuideShown?: (() => void) | undefined;
+  onOpenFile?: ((source: PullRequestFileSource) => void) | undefined;
   /** A clicked link into this pull request, waiting to be shown. */
   revealUrl?: string | undefined;
   /** Reports the link it was given shown or missing, so a newer link stays pending. */
@@ -483,7 +493,7 @@ export function PullRequestDetailPanel({
   );
   useEnvironmentQuery(pullRequestEnvironment.changeBreakdown({ environmentId, input: reference }));
   const [threadPickerOpen, setThreadPickerOpen] = useState(false);
-  const [openReviewRequest, setOpenReviewRequest] = useState(0);
+  const [openReviewRequest, setOpenReviewRequest] = useState<PullRequestComposerRequest>();
   const backgroundThread = use(BackgroundThreadContext);
   // The panel's own window: a thread pop-out's panel must not take the main window's keys.
   const view = useOwnerWindow();
@@ -1862,6 +1872,9 @@ export function PullRequestDetailPanel({
                   }}
                 />
               ) : null}
+              {canWriteSourceControl ? (
+                <PullRequestReviewMenu detail={detail} onOpen={setOpenReviewRequest} />
+              ) : null}
               {viewerReview !== null ? (
                 <PullRequestApproveAction
                   key={pullRequestKey}
@@ -1878,7 +1891,7 @@ export function PullRequestDetailPanel({
                     primaryAction !== "enable-auto-merge"
                   }
                   approvalAdvisory={approvalAdvisory}
-                  onFinishReview={() => setOpenReviewRequest((count) => count + 1)}
+                  onFinishReview={() => setOpenReviewRequest({ mode: "review" })}
                   onApproved={refreshDetail}
                 />
               ) : null}
@@ -2437,6 +2450,7 @@ export function PullRequestDetailPanel({
             {mountedTabs.has("summary") ? (
               <div className={cn("absolute inset-0", tab !== "summary" && "invisible")}>
                 <PullRequestSummaryTab
+                  requestedReviewers={coreDetail?.reviewers}
                   scrollerRef={scrollerRefs.summary}
                   revealUrl={tab === "summary" ? revealUrl : undefined}
                   onRevealSettled={settleRevealStable}
@@ -2507,7 +2521,7 @@ export function PullRequestDetailPanel({
                     detail.capabilities.review.verdicts.some((verdict) =>
                       detail.viewerPermissions.verdicts.includes(verdict),
                     )
-                      ? () => setOpenReviewRequest((count) => count + 1)
+                      ? () => setOpenReviewRequest({ mode: "review" })
                       : null
                   }
                   onOpenFile={openFileInCode}
@@ -2565,6 +2579,7 @@ export function PullRequestDetailPanel({
                 >
                   <PullRequestCodeTab
                     scrollerRef={scrollerRefs.code}
+                    onOpenFile={onOpenFile}
                     onAddToAgentSelection={addSelectionToAgent}
                     environmentId={environmentId}
                     threadRef={threadRef}

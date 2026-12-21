@@ -14699,6 +14699,8 @@
   "44b65fb5f641b6fd": ["Impossible de demander une revue à ", ["logins"]],
   "c81c997e722aef52": ["Impossible de retirer la demande de revue adressée à ", ["logins"]],
   "52cc62b0f93983f8": "L’hôte a refusé. Vérifiez que vous avez l’accès en écriture sur ce dépôt et que ces personnes y ont toujours accès.",
+  "90f080e6b199c90b": "Revue demandée",
+  "5b01f7c1f72f3686": ["Redemander une revue à ", ["login"]],
   "012ee99f555bf037": "Demander une revue",
   "eeb5b2248e1ba3db": "Demander une revue nécessite l’accès en écriture sur ce dépôt",
   "da4bc0f2539f6270": "Rechercher parmi les personnes ayant accès",
@@ -15013,6 +15015,7 @@
   "bffbde386696893e": "Impossible d’enregistrer la description",
   "0ef3723cf80d8aa9": "Impossible d’enregistrer le commentaire",
   "ee7d53813ea9aa39": "Ouvrir le commentaire sur l’hôte",
+  "cfee8f5e5fa679de": "Copier le lien du commentaire",
   "bc8ccbc339c3b31e": [
     [
       "count",
@@ -15024,6 +15027,7 @@
     ]
   ],
   "801cd3f59a6edbbd": "Corriger",
+  "20c83b48a198fdc3": ["Non résolues (", ["count"], ")"],
   "0887eae742bd79c9": [
     [
       "count",
@@ -15067,6 +15071,7 @@
     ]
   ],
   "f7551c16659295e4": ["Commentaires (", ["count"], ")"],
+  "524502dc5c16f66c": "Afficher tous les commentaires",
   "d2c79b84220983ed": "Filtrer les commentaires",
   "3ce1cc488235b668": [
     [
@@ -15117,6 +15122,7 @@
   "f939b7f9017d62b6": "Afficher",
   "2e3383ea80b314bd": "Commentaires de bots",
   "5d74e0f8203d214e": "Résolus ou ignorés",
+  "6336971156697bdd": "Aucune discussion en attente.",
   "98707f319f98bb28": "Pas encore de commentaire.",
   "3c9a17a702c9f5e4": [
     "Afficher uniquement les ",

@@ -14436,6 +14436,8 @@
   "44b65fb5f641b6fd": ["Could not ask ", ["logins"], " for a review"],
   "c81c997e722aef52": ["Could not take back the review request to ", ["logins"]],
   "52cc62b0f93983f8": "The host refused it. Check that you have write access on this repository, and that they still have access to it.",
+  "90f080e6b199c90b": "Review requested",
+  "5b01f7c1f72f3686": ["Re-request review from ", ["login"]],
   "012ee99f555bf037": "Request a review",
   "eeb5b2248e1ba3db": "Asking someone to review needs write access on this repository",
   "da4bc0f2539f6270": "Search people with access",
@@ -14750,6 +14752,7 @@
   "bffbde386696893e": "Could not save the description",
   "0ef3723cf80d8aa9": "Could not save the comment",
   "ee7d53813ea9aa39": "Open comment on host",
+  "cfee8f5e5fa679de": "Copy comment link",
   "bc8ccbc339c3b31e": [
     [
       "count",
@@ -14761,6 +14764,7 @@
     ]
   ],
   "801cd3f59a6edbbd": "Fix",
+  "20c83b48a198fdc3": ["Unresolved (", ["count"], ")"],
   "0887eae742bd79c9": [
     [
       "count",
@@ -14798,6 +14802,7 @@
     ]
   ],
   "f7551c16659295e4": ["Comments (", ["count"], ")"],
+  "524502dc5c16f66c": "Show all comments",
   "d2c79b84220983ed": "Filter comments",
   "3ce1cc488235b668": [
     [
@@ -14848,6 +14853,7 @@
   "f939b7f9017d62b6": "Show",
   "2e3383ea80b314bd": "Bot comments",
   "5d74e0f8203d214e": "Resolved or dismissed",
+  "6336971156697bdd": "No unresolved conversations.",
   "98707f319f98bb28": "No comments yet.",
   "3c9a17a702c9f5e4": [
     "Show only ",

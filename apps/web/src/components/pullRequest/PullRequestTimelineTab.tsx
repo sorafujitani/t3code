@@ -235,18 +235,27 @@ type OpenOnHost = (
   event: { readonly metaKey: boolean; readonly ctrlKey: boolean; readonly button?: number },
 ) => void;
 
-function OpenOnHostButton({ url, onOpen }: { url: string | null; onOpen: OpenOnHost }) {
+function ActivityLinks({ url, onOpen }: { url: string | null; onOpen: OpenOnHost }) {
   const gt = useGT();
   return url === null ? null : (
-    <Button
-      size="icon-xs"
-      variant="ghost-muted"
-      className="-mr-1 shrink-0"
-      aria-label={gt`Open activity on host`}
-      onClick={(event) => onOpen(url, event)}
-    >
-      <ExternalLinkIcon className="size-3" />
-    </Button>
+    <>
+      <MessageCopyButton
+        text={url}
+        label={gt`Copy comment link`}
+        icon={LinkIcon}
+        size="icon-xs"
+        variant="ghost"
+      />
+      <Button
+        size="icon-xs"
+        variant="ghost-muted"
+        className="-mr-1 shrink-0"
+        aria-label={gt`Open activity on host`}
+        onClick={(event) => onOpen(url, event)}
+      >
+        <ExternalLinkIcon className="size-3" />
+      </Button>
+    </>
   );
 }
 
@@ -365,7 +374,7 @@ function ConversationCard({
               onRefresh={reactions.onRefresh}
             />
           ) : null}
-          <OpenOnHostButton url={event.url} onOpen={onOpen} />
+          <ActivityLinks url={event.url} onOpen={onOpen} />
         </div>
       </div>
       {editing && editable !== null ? (
@@ -884,7 +893,7 @@ function ReviewVerdictEvent({
             onRefresh={reactions.onRefresh}
           />
         ) : null}
-        <OpenOnHostButton url={event.url} onOpen={onOpen} />
+        <ActivityLinks url={event.url} onOpen={onOpen} />
       </div>
       {event.body ? (
         <TimelineBody

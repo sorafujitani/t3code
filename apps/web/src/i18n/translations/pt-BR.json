@@ -14667,6 +14667,8 @@
   "44b65fb5f641b6fd": ["Não foi possível pedir revisão a ", ["logins"]],
   "c81c997e722aef52": ["Não foi possível retirar o pedido de revisão a ", ["logins"]],
   "52cc62b0f93983f8": "O host recusou. Verifique se você tem acesso de gravação neste repositório e se essas pessoas ainda têm acesso a ele.",
+  "90f080e6b199c90b": "Revisão solicitada",
+  "5b01f7c1f72f3686": ["Solicitar outra revisão de ", ["login"]],
   "012ee99f555bf037": "Solicitar uma revisão",
   "eeb5b2248e1ba3db": "Pedir revisão a alguém exige acesso de gravação neste repositório",
   "da4bc0f2539f6270": "Pesquisar pessoas com acesso",
@@ -14981,6 +14983,7 @@
   "bffbde386696893e": "Não foi possível salvar a descrição",
   "0ef3723cf80d8aa9": "Não foi possível salvar o comentário",
   "ee7d53813ea9aa39": "Abrir o comentário no host",
+  "cfee8f5e5fa679de": "Copiar link do comentário",
   "bc8ccbc339c3b31e": [
     [
       "count",
@@ -14992,6 +14995,7 @@
     ]
   ],
   "801cd3f59a6edbbd": "Corrigir",
+  "20c83b48a198fdc3": ["Pendentes (", ["count"], ")"],
   "0887eae742bd79c9": [
     [
       "count",
@@ -15029,6 +15033,7 @@
     ]
   ],
   "f7551c16659295e4": ["Comentários (", ["count"], ")"],
+  "524502dc5c16f66c": "Mostrar todos os comentários",
   "d2c79b84220983ed": "Filtrar comentários",
   "3ce1cc488235b668": [
     [
@@ -15079,6 +15084,7 @@
   "f939b7f9017d62b6": "Mostrar",
   "2e3383ea80b314bd": "Comentários de bots",
   "5d74e0f8203d214e": "Resolvidos ou dispensados",
+  "6336971156697bdd": "Não há conversas pendentes.",
   "98707f319f98bb28": "Nenhum comentário ainda.",
   "3c9a17a702c9f5e4": [
     "Mostrar só ",

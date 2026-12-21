@@ -39,6 +39,7 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   Columns2Icon,
+  FileTextIcon,
   FlaskConicalOffIcon,
   FolderTreeIcon,
   InfoIcon,
@@ -69,6 +70,7 @@ import { mFallback, msg, T, useGT, useMessages, Var, plural, part, select } from
 
 import { m } from "~/i18n/messages";
 
+import { useRightPanelStore, type PullRequestFileSource } from "~/rightPanelStore";
 import { observeIntersection } from "~/lib/observeIntersection";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -120,6 +122,8 @@ import { useDiffWorkerPool, useDiffWorkerPoolReady } from "../DiffWorkerPoolProv
 import { DiffCommentAnnotation } from "../diffs/DiffCommentAnnotation";
 import { DiffFileTree } from "../diffs/DiffFileTree";
 import { getDiffHeaderFileKey } from "../diffs/diffHeaderClick";
+import PullRequestFilePanel from "../files/PullRequestFilePanel";
+import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { FileExplorerPane } from "../files/FileExplorerPane";
 import { useCodeViewFileReveal } from "../diffs/useCodeViewFileReveal";
 import { useCodeViewScrollRestore } from "../diffs/useCodeViewScrollRestore";
@@ -459,6 +463,7 @@ function PullRequestCodeTab({
   scrollerRef,
   environmentId,
   threadRef = null,
+  onOpenFile,
   reference,
   detail,
   selectedCommitOid,
@@ -478,6 +483,7 @@ function PullRequestCodeTab({
   scrollerRef: (node: HTMLDivElement | null) => void;
   environmentId: EnvironmentId;
   threadRef?: ScopedThreadRef | null;
+  onOpenFile?: ((source: PullRequestFileSource) => void) | undefined;
   reference: PullRequestRef;
   detail: PullRequestDetailView;
   selectedCommitOid: string | null;
@@ -545,6 +551,7 @@ function PullRequestCodeTab({
   // The panel keeps this mounted across pull requests, so an open composer would otherwise
   // survive the switch and attach its comment to whichever one is on screen when it is sent.
   const [stateScopeKey, setStateScopeKey] = useState(scopeKey);
+  const [preview, setPreview] = useState<PullRequestFileSource | null>(null);
   const [folds, setFoldsState] = useState(
     () => foldsByScopeKey.get(scopeKey) ?? EMPTY_PULL_REQUEST_DIFF_FOLDS,
   );
@@ -566,6 +573,7 @@ function PullRequestCodeTab({
   ) => setFolds((current) => withPullRequestDiffFold(current, isTestChangedFile(path), update));
   if (stateScopeKey !== scopeKey) {
     setStateScopeKey(scopeKey);
+    setPreview(null);
     setLastViewedFileKey(null);
     setDraft(null);
     setSelectedLines(null);
@@ -878,7 +886,7 @@ function PullRequestCodeTab({
     return placed;
   })();
 
-  const imageRevision = commit ?? detail.headSha;
+  const revision = commit ?? detail.headSha;
   const rawFileUrl = sourceControlClients.find(detail.provider)?.rawFileUrl;
   const repositoryUrl = sourceControlClients.parseChangeRequestUrl(detail.url)?.link.repositoryUrl;
   // Hosts send no patch for an image, so its expanded row shows the file at this revision.
@@ -886,11 +894,38 @@ function PullRequestCodeTab({
     fileDiff.hunks.length === 0 &&
     fileDiff.type !== "deleted" &&
     isWorkspaceImagePreviewPath(path) &&
-    imageRevision !== undefined &&
+    revision !== undefined &&
     rawFileUrl !== undefined &&
     repositoryUrl !== undefined
-      ? rawFileUrl({ repositoryUrl, sha: imageRevision, path })
+      ? rawFileUrl({ repositoryUrl, sha: revision, path })
       : null;
+
+  const openFile = useStableCallback((file: FileDiffMetadata) => {
+    const oldPath = resolveFileDiffPreviousPath(file);
+    const newPath = resolveFileDiffPath(file);
+    const deleted = file.type === "deleted";
+    const path = deleted ? oldPath : newPath;
+    const url =
+      !deleted && detail.provider === "github" && repositoryUrl && revision
+        ? `${repositoryUrl}/blob/${encodeURIComponent(revision)}/${path.split("/").map(encodeURIComponent).join("/")}`
+        : null;
+    const imageUrl = imagePreviewUrl(file, path);
+    const source = {
+      environmentId,
+      url,
+      image: imageUrl ? { url: imageUrl, cwd: detail.workspaceRoot } : null,
+      input: {
+        ...reference,
+        ...(commit === null ? {} : { commit }),
+        changeType: file.type,
+        oldPath,
+        newPath,
+      },
+    };
+    if (onOpenFile) onOpenFile(source);
+    else if (threadRef) useRightPanelStore.getState().openPullRequestFile(threadRef, source);
+    else setPreview(source);
+  });
 
   const annotatedFiles = files.map((fileDiff) => {
     const fileKey = buildFileDiffRenderKey(fileDiff);
@@ -1271,11 +1306,29 @@ function PullRequestCodeTab({
         fileKey={item.id}
         path={path}
         stat={
-          <PullRequestDiffStat
-            additions={additions}
-            deletions={deletions}
-            className="font-mono text-2xs"
-          />
+          <span className="flex items-center gap-1.5">
+            <PullRequestDiffStat
+              additions={additions}
+              deletions={deletions}
+              className="font-mono text-2xs"
+            />
+            <SharedTooltipTrigger
+              label={gt`Open file`}
+              render={
+                <Button
+                  size="icon-xs"
+                  variant="ghost-muted"
+                  aria-label={gt`Open file`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    openFile(item.fileDiff);
+                  }}
+                />
+              }
+            >
+              <FileTextIcon className="size-3.5" />
+            </SharedTooltipTrigger>
+          </span>
         }
       />
     );
@@ -2061,6 +2114,19 @@ function PullRequestCodeTab({
   return (
     <div className="flex h-full min-h-0 flex-col">
       {toolbar}
+      {preview ? (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setPreview(null);
+          }}
+        >
+          <DialogPopup className="h-[85dvh] max-w-6xl overflow-hidden">
+            <DialogTitle className="sr-only">{preview.input.newPath}</DialogTitle>
+            <PullRequestFilePanel source={preview} />
+          </DialogPopup>
+        </Dialog>
+      ) : null}
       {orphanFiles.size > 0 ? (
         <div className="shrink-0 border-b border-border/60">
           <Collapsible open={orphansOpen} onOpenChange={setOrphansOpen}>
@@ -2129,15 +2195,23 @@ function PullRequestCodeTab({
           // Headers live in shadow DOM; composedPath crosses that boundary.
           onClickCapture={(event) => {
             const composedPath = event.nativeEvent.composedPath?.() ?? [];
+            let onTitle = false;
             for (const node of composedPath) {
               if (!(node instanceof HTMLElement)) continue;
               if (node instanceof HTMLButtonElement || node instanceof HTMLAnchorElement) {
                 return;
               }
               if (node.hasAttribute("data-viewed-toggle")) return;
+              if (node.hasAttribute("data-title")) onTitle = true;
               if (node.hasAttribute("data-diffs-header")) {
                 const fileKey = getDiffHeaderFileKey(node);
-                if (fileKey) toggleFile(fileKey);
+                if (!fileKey) return;
+                if (onTitle) {
+                  const item = items.find((entry) => entry.id === fileKey);
+                  if (item) openFile(item.fileDiff);
+                } else {
+                  toggleFile(fileKey);
+                }
                 return;
               }
             }

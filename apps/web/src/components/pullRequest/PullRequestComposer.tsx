@@ -1,15 +1,29 @@
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import type { EnvironmentId, PullRequestDetailView, PullRequestRef } from "@t3tools/contracts";
-import { MessageSquareIcon, Trash2Icon, XIcon } from "lucide-react";
-import { T, useGT, plural, part, select } from "gt-react";
+import type {
+  EnvironmentId,
+  PullRequestDetailView,
+  PullRequestRef,
+  PullRequestReviewVerdict,
+} from "@t3tools/contracts";
+import { ChevronDownIcon, MessageSquareIcon, Trash2Icon, XIcon } from "lucide-react";
+import { msg, T, useGT, useMessages, plural, part, select } from "gt-react";
 import { useRef, useState } from "react";
 
+import {
+  Menu,
+  MenuItem,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuPopup,
+  MenuTrigger,
+  MenuSeparator,
+} from "../ui/menu";
 import { Button } from "../ui/button";
 import { OpenPopupRegistration } from "../ui/open-popups";
 import { Popover, PopoverClose, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { PullRequestCommentForm } from "./PullRequestCommentForm";
-import { PullRequestReviewForm } from "./PullRequestReviewForm";
+import { PullRequestReviewForm, VERDICTS } from "./PullRequestReviewForm";
 import {
   pullRequestReviewKey,
   usePendingReviewComments,
@@ -18,6 +32,85 @@ import {
 import { pullRequestCompletionScope } from "./PullRequestMarkdownTextarea";
 
 import { changeRequestTermKind } from "./changeRequestTerm";
+
+export type PullRequestComposerRequest =
+  | { mode: "comment" }
+  | { mode: "review"; verdict?: PullRequestReviewVerdict };
+
+function allowedVerdicts(detail: PullRequestDetailView) {
+  return detail.capabilities.review.verdicts.filter((verdict) =>
+    detail.viewerPermissions.verdicts.includes(verdict),
+  );
+}
+
+function useCommentLabel(detail: PullRequestDetailView) {
+  const gt = useGT();
+  const term = changeRequestTermKind(sourceControlClients.get(detail.provider).changeRequest);
+  return gt`Comment on ${select(
+    { term },
+    {
+      mr: "merge request",
+      cr: "change request",
+      other: "pull request",
+    },
+  )}`;
+}
+
+export function PullRequestReviewMenu({
+  detail,
+  onOpen,
+}: {
+  detail: PullRequestDetailView;
+  onOpen: (request: PullRequestComposerRequest) => void;
+}) {
+  const gt = useGT();
+  const resolve = useMessages();
+  const commentLabel = useCommentLabel(detail);
+  const canComment = detail.capabilities.comment && detail.viewerPermissions.comment;
+  const verdicts = allowedVerdicts(detail);
+  if (!canComment && verdicts.length === 0) return null;
+  const label = verdicts.length > 0 ? gt({ context: "noun, composer mode" })`Review` : commentLabel;
+  const trigger = (
+    <Button
+      size="xs"
+      variant="outline"
+      aria-label={label}
+      onClick={verdicts.length === 0 ? () => onOpen({ mode: "comment" }) : undefined}
+    >
+      <MessageSquareIcon aria-hidden className="size-3.5" />
+      <span className="@max-[34rem]/pr-header:hidden">{label}</span>
+      {verdicts.length > 0 ? <ChevronDownIcon aria-hidden className="size-3" /> : null}
+    </Button>
+  );
+  if (verdicts.length === 0) return trigger;
+  return (
+    <Menu>
+      <MenuTrigger render={trigger} />
+      <MenuPopup align="end">
+        {canComment ? (
+          <>
+            <MenuItem onClick={() => onOpen({ mode: "comment" })}>
+              <MessageSquareIcon />
+              {commentLabel}
+            </MenuItem>
+            <MenuSeparator />
+          </>
+        ) : null}
+        <MenuGroup>
+          <MenuGroupLabel>{label}</MenuGroupLabel>
+          {VERDICTS.filter(({ value }) => verdicts.includes(value)).map(
+            ({ value, label, icon }) => (
+              <MenuItem key={value} onClick={() => onOpen({ mode: "review", verdict: value })}>
+                {icon}
+                {value === "comment" ? resolve(msg("Review comment")) : resolve(label)}
+              </MenuItem>
+            ),
+          )}
+        </MenuGroup>
+      </MenuPopup>
+    </Menu>
+  );
+}
 
 export function PullRequestComposer({
   environmentId,
@@ -42,12 +135,13 @@ export function PullRequestComposer({
   ) => Promise<{ readonly commentPosted: boolean }>;
   onCommented: () => void;
   onReviewSubmitted: () => void;
-  openReviewRequest?: number | undefined;
+  openReviewRequest?: PullRequestComposerRequest | undefined;
 }) {
   const gt = useGT();
   const term = changeRequestTermKind(sourceControlClients.get(detail.provider).changeRequest);
   const [open, setOpen] = useState(false);
   const [reviewPending, setReviewPending] = useState(false);
+  const [requestedVerdict, setRequestedVerdict] = useState<PullRequestReviewVerdict>("comment");
   const [requestedMode, setRequestedMode] = useState<"comment" | "review">("comment");
   const commentRef = useRef<HTMLTextAreaElement>(null);
   const reviewRef = useRef<HTMLTextAreaElement>(null);
@@ -62,14 +156,16 @@ export function PullRequestComposer({
   const [answeredOpenRequest, setAnsweredOpenRequest] = useState(openReviewRequest);
   if (openReviewRequest !== answeredOpenRequest) {
     setAnsweredOpenRequest(openReviewRequest);
-    setRequestedMode("review");
+    setRequestedMode(openReviewRequest?.mode ?? "review");
+    if (openReviewRequest?.mode === "review" && openReviewRequest.verdict) {
+      setRequestedVerdict(openReviewRequest.verdict);
+    }
     setOpen(true);
   }
 
+  const commentLabel = useCommentLabel(detail);
   const canComment = detail.capabilities.comment && detail.viewerPermissions.comment;
-  const verdicts = detail.capabilities.review.verdicts.filter((verdict) =>
-    detail.viewerPermissions.verdicts.includes(verdict),
-  );
+  const verdicts = allowedVerdicts(detail);
   if (!canComment && verdicts.length === 0) return null;
 
   const mode = canComment ? (verdicts.length === 0 ? "comment" : requestedMode) : "review";
@@ -117,14 +213,7 @@ export function PullRequestComposer({
                     other: "pull request",
                   },
                 )}`
-              : gt`Comment on ${select(
-                  { term },
-                  {
-                    mr: "merge request",
-                    cr: "change request",
-                    other: "pull request",
-                  },
-                )}`
+              : commentLabel
         }
       >
         <MessageSquareIcon className="size-4" />
@@ -184,14 +273,7 @@ export function PullRequestComposer({
                       other: "pull request",
                     },
                   )}`
-                : gt`Comment on ${select(
-                    { term },
-                    {
-                      mr: "merge request",
-                      cr: "change request",
-                      other: "pull request",
-                    },
-                  )}`}
+                : commentLabel}
             </PopoverTitle>
           )}
           <div className="flex items-center gap-1">
@@ -226,6 +308,8 @@ export function PullRequestComposer({
               completionScope={pullRequestCompletionScope(detail, environmentId, reference)}
               verdicts={verdicts}
               approvalAdvisory={detail.viewerPermissions.approvalAdvisory === true}
+              requestedVerdict={requestedVerdict}
+              onVerdictChange={setRequestedVerdict}
               requestChangesSummaryRequired={sourceControlClients
                 .get(detail.provider)
                 .reviewSummaryRequired("request-changes")}
@@ -233,6 +317,7 @@ export function PullRequestComposer({
               pending={reviewPending}
               onPendingChange={setReviewPending}
               onSubmitted={() => {
+                setRequestedVerdict("comment");
                 setOpen(false);
                 onReviewSubmitted();
               }}

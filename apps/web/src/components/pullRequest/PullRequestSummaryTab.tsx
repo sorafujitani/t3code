@@ -20,7 +20,10 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   HammerIcon,
+  LinkIcon,
   ListFilterIcon,
+  MessagesSquareIcon,
+  XIcon,
   MessageSquarePlusIcon,
   TagIcon,
   UsersIcon,
@@ -50,6 +53,7 @@ import { RelativeTime } from "~/components/RelativeTime";
 import { useClientSettings } from "~/hooks/useSettings";
 import { formatFullTimestamp } from "~/timestampFormat";
 
+import { MessageCopyButton } from "../chat/MessageCopyButton";
 import { Button } from "../ui/button";
 import { Toggle } from "../ui/toggle";
 import { PullRequestEditButton } from "./PullRequestEditButton";
@@ -74,7 +78,11 @@ import {
   pullRequestReviewOutcomeStaleLabel,
 } from "./pullRequestPresentation";
 import { PullRequestLabelPicker } from "./PullRequestLabelPicker";
-import { PullRequestReviewerPicker } from "./PullRequestReviewerPicker";
+import {
+  GitHubReRequestReviewButton,
+  ReviewRequested,
+  PullRequestReviewerPicker,
+} from "./PullRequestReviewerPicker";
 import { PullRequestActivityUnavailableState } from "./PullRequestActivityUnavailableState";
 import {
   filterPullRequestConversationItems,
@@ -174,6 +182,15 @@ function CommentIdentity({
           <RelativeTime timestamp={comment.createdAt} />
         </time>
       </SharedTooltipTrigger>
+      {url ? (
+        <MessageCopyButton
+          text={url}
+          label={gt`Copy comment link`}
+          icon={LinkIcon}
+          size="icon-xs"
+          variant="ghost"
+        />
+      ) : null}
     </h2>
   );
 }
@@ -704,6 +721,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
   threadRef,
   reference,
   detail,
+  requestedReviewers,
   observedAt,
   activityPending,
   checksStale = false,
@@ -724,6 +742,8 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
   threadRef: ScopedThreadRef | null;
   reference: PullRequestRef;
   detail: PullRequestDetailView;
+  /** GitHub's core read lists outstanding requests. Activity also includes past reviewers. */
+  requestedReviewers?: PullRequestDetailView["reviewers"] | undefined;
   /** When the detail was last read; the detail itself keeps its older stamp across refreshes. */
   observedAt: number | undefined;
   activityPending: boolean;
@@ -770,7 +790,16 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
     detail.comments,
     pullRequestConversationThreads(detail),
   );
-  const filteredItems = filterPullRequestConversationItems(items, commentFilter);
+  const [unresolvedScope, setUnresolvedScope] = useState<{ viewKey: string; count: number } | null>(
+    null,
+  );
+  const unresolvedReveal = unresolvedScope?.viewKey === viewKey ? unresolvedScope.count : 0;
+  const unresolvedOnly = unresolvedReveal > 0;
+  const unresolved = items.filter((item) => item.kind === "thread" && !item.thread.isResolved);
+  const filteredItems = unresolvedOnly
+    ? unresolved
+    : filterPullRequestConversationItems(items, commentFilter);
+  const unresolvedLabel = gt`Unresolved (${{ count: unresolved.length }})`;
   const commentCount = items.reduce(
     (count, item) => count + pullRequestConversationItemComments(item).length,
     0,
@@ -838,6 +867,15 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
       })),
   ];
 
+  const requestAllowed = useAtomValue(
+    pullRequestEnvironment.requestReviewers.permissionAtom(environmentId),
+  );
+  const canRequestReview = requestAllowed && detail.viewerPermissions.requestReviewers;
+  const outstanding =
+    detail.provider === "github" && detail.state === "open" && requestedReviewers
+      ? new Set(requestedReviewers.map(({ login }) => reviewerKey(login)))
+      : null;
+
   const update = useAtomCommand(pullRequestEnvironment.update, { reportFailure: false });
   const updateComment = useAtomCommand(pullRequestEnvironment.updateComment, {
     reportFailure: false,
@@ -864,6 +902,16 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
   const editingCommentId = commentScope?.pullRequest === detail.url ? commentScope.commentId : null;
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reveal the filtered section after it opens and its height changes
+  useLayoutEffect(() => {
+    if (!unresolvedReveal) return;
+    const root = scrollRef.current;
+    const section = root?.querySelector<HTMLElement>(
+      '[data-pull-request-summary-section="comments"]',
+    );
+    if (root && section)
+      root.scrollTop += section.getBoundingClientRect().top - root.getBoundingClientRect().top;
+  }, [unresolvedReveal]);
   const location = parsePullRequestAnchor(revealUrl);
   const nextDescriptionReveal = location?.kind === "summary" && location.anchor !== "top" ? 1 : 0;
   const [reveals, setReveals] = useState(() => ({
@@ -1172,7 +1220,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
               ) : (
                 reviewerEntries.map(({ key, actor, outcome, stale }) => (
                   <span
-                    key={key}
+                    key={`${viewKey}:${key}`}
                     className="mr-2 inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-1"
                   >
                     <PullRequestActorLabel
@@ -1188,6 +1236,23 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
                       ) : (
                         <PullRequestReviewOutcomeBadge outcome={outcome} />
                       ))}
+                    {actor && outstanding ? (
+                      outstanding.has(reviewerKey(actor.login)) ? (
+                        <ReviewRequested />
+                      ) : canRequestReview &&
+                        detail.capabilities.reviewers.request &&
+                        !actor.isBot &&
+                        !actor.login.includes("/") &&
+                        !actor.login.endsWith("[bot]") &&
+                        reviewerKey(actor.login) !== detail.viewer?.toLowerCase() &&
+                        reviewerKey(actor.login) !== detail.author?.login.toLowerCase() ? (
+                        <GitHubReRequestReviewButton
+                          environmentId={environmentId}
+                          reference={reference}
+                          login={actor.login}
+                        />
+                      ) : null
+                    ) : null}
                   </span>
                 ))
               )}
@@ -1208,8 +1273,18 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
                   searchable={detail.capabilities.reviewers.searchCandidates === true}
                   environmentId={environmentId}
                   reference={reference}
-                  allowed={detail.viewerPermissions.requestReviewers}
+                  allowed={canRequestReview}
                 />
+              ) : null}
+              {unresolved.length > 0 ? (
+                <Button
+                  size="xs"
+                  variant="ghost-muted"
+                  onClick={() => setUnresolvedScope({ viewKey, count: unresolvedReveal + 1 })}
+                >
+                  <MessagesSquareIcon aria-hidden className="size-3.5" />
+                  {unresolvedLabel}
+                </Button>
               ) : null}
             </span>
           </PullRequestMetaRow>
@@ -1335,50 +1410,64 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
 
       <PullRequestSection
         key={`comments:${detail.url}`}
+        name="comments"
+        revealCount={unresolvedReveal}
         openKey={`${viewKey}:comments`}
         title={gt`Comments (${{ count: detail.commentCount }})`}
         actions={
           <div className="flex shrink-0 items-center gap-1">
-            <Menu>
-              <MenuTrigger
-                render={<Button size="xs" variant="ghost-muted" />}
-                aria-label={gt`Filter comments`}
+            {unresolvedOnly ? (
+              <Button
+                size="xs"
+                variant="secondary"
+                onClick={() => setUnresolvedScope(null)}
+                aria-label={gt`Show all comments`}
               >
-                <ListFilterIcon aria-hidden className="size-3" />
-                {filteredOutCount > 0
-                  ? gt`${plural(
-                      { count: filteredOutCount },
-                      {
-                        one: part`${{ count: filteredOutCount }} hidden`,
-                        other: part`${{ count: filteredOutCount }} hidden`,
-                      },
-                    )}`
-                  : gt({ context: "noun, filter menu" })`Filter`}
-              </MenuTrigger>
-              <MenuPopup align="end">
-                <MenuGroup>
-                  <MenuGroupLabel>
-                    <T context="which comments to show">Show</T>
-                  </MenuGroupLabel>
-                  <MenuCheckboxItem
-                    checked={commentFilter.bots}
-                    closeOnClick={false}
-                    onCheckedChange={(bots) => setCommentFilter((value) => ({ ...value, bots }))}
-                  >
-                    <T>Bot comments</T>
-                  </MenuCheckboxItem>
-                  <MenuCheckboxItem
-                    checked={commentFilter.resolved}
-                    closeOnClick={false}
-                    onCheckedChange={(resolved) =>
-                      setCommentFilter((value) => ({ ...value, resolved }))
-                    }
-                  >
-                    <T>Resolved or dismissed</T>
-                  </MenuCheckboxItem>
-                </MenuGroup>
-              </MenuPopup>
-            </Menu>
+                {unresolvedLabel}
+                <XIcon aria-hidden className="size-3" />
+              </Button>
+            ) : (
+              <Menu>
+                <MenuTrigger
+                  render={<Button size="xs" variant="ghost-muted" />}
+                  aria-label={gt`Filter comments`}
+                >
+                  <ListFilterIcon aria-hidden className="size-3" />
+                  {filteredOutCount > 0
+                    ? gt`${plural(
+                        { count: filteredOutCount },
+                        {
+                          one: part`${{ count: filteredOutCount }} hidden`,
+                          other: part`${{ count: filteredOutCount }} hidden`,
+                        },
+                      )}`
+                    : gt({ context: "noun, filter menu" })`Filter`}
+                </MenuTrigger>
+                <MenuPopup align="end">
+                  <MenuGroup>
+                    <MenuGroupLabel>
+                      <T context="which comments to show">Show</T>
+                    </MenuGroupLabel>
+                    <MenuCheckboxItem
+                      checked={commentFilter.bots}
+                      closeOnClick={false}
+                      onCheckedChange={(bots) => setCommentFilter((value) => ({ ...value, bots }))}
+                    >
+                      <T>Bot comments</T>
+                    </MenuCheckboxItem>
+                    <MenuCheckboxItem
+                      checked={commentFilter.resolved}
+                      closeOnClick={false}
+                      onCheckedChange={(resolved) =>
+                        setCommentFilter((value) => ({ ...value, resolved }))
+                      }
+                    >
+                      <T>Resolved or dismissed</T>
+                    </MenuCheckboxItem>
+                  </MenuGroup>
+                </MenuPopup>
+              </Menu>
+            )}
             <Button
               size="xs"
               variant="ghost-muted"
@@ -1421,7 +1510,11 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
                 )}`}
               </p>
             ) : null}
-            {items.length === 0 ? (
+            {unresolvedOnly && unresolved.length === 0 ? (
+              <p className="py-2 text-xs text-muted-foreground">
+                <T>No unresolved conversations.</T>
+              </p>
+            ) : items.length === 0 ? (
               <p className="py-2 text-xs text-muted-foreground">
                 <T>No comments yet.</T>
               </p>

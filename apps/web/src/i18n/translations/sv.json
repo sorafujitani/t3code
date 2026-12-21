@@ -14561,6 +14561,8 @@
   "44b65fb5f641b6fd": ["Kunde inte be ", ["logins"], " om en granskning"],
   "c81c997e722aef52": ["Kunde inte ta tillbaka granskningsbegäran till ", ["logins"]],
   "52cc62b0f93983f8": "Värden nekade. Kontrollera att du har skrivåtkomst till det här repot och att de fortfarande har åtkomst till det.",
+  "90f080e6b199c90b": "Granskning begärd",
+  "5b01f7c1f72f3686": ["Begär en ny granskning av ", ["login"]],
   "012ee99f555bf037": "Begär en granskning",
   "eeb5b2248e1ba3db": "Att be någon granska kräver skrivåtkomst till det här repot",
   "da4bc0f2539f6270": "Sök personer med åtkomst",
@@ -14875,6 +14877,7 @@
   "bffbde386696893e": "Kunde inte spara beskrivningen",
   "0ef3723cf80d8aa9": "Kunde inte spara kommentaren",
   "ee7d53813ea9aa39": "Öppna kommentaren på värden",
+  "cfee8f5e5fa679de": "Kopiera länk till kommentaren",
   "bc8ccbc339c3b31e": [
     [
       "count",
@@ -14886,6 +14889,7 @@
     ]
   ],
   "801cd3f59a6edbbd": "Åtgärda",
+  "20c83b48a198fdc3": ["Olösta (", ["count"], ")"],
   "0887eae742bd79c9": [
     [
       "count",
@@ -14923,6 +14927,7 @@
     ]
   ],
   "f7551c16659295e4": ["Kommentarer (", ["count"], ")"],
+  "524502dc5c16f66c": "Visa alla kommentarer",
   "d2c79b84220983ed": "Filtrera kommentarer",
   "3ce1cc488235b668": [
     [
@@ -14973,6 +14978,7 @@
   "f939b7f9017d62b6": "Visa",
   "2e3383ea80b314bd": "Botkommentarer",
   "5d74e0f8203d214e": "Lösta eller avfärdade",
+  "6336971156697bdd": "Inga olösta diskussioner.",
   "98707f319f98bb28": "Inga kommentarer än.",
   "3c9a17a702c9f5e4": [
     "Visa bara ",
