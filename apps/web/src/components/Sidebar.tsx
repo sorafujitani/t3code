@@ -2651,7 +2651,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const canShowEmptyState =
     showThreadList &&
     draftIds.length === 0 &&
-    !hasProjectFolders &&
+    (!hasProjectFolders || excludedEnvironmentIds.size > 0) &&
     pinnedThreads.length + activeThreads.length + workingThreads.length + snoozedThreads.length ===
       0 &&
     (settledCount === 0 || scopedProjectGroups.length > 0);

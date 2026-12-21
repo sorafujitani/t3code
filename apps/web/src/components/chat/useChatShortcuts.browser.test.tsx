@@ -616,24 +616,7 @@ const findPrevious = `{${findMod}>}{Shift>}G{/Shift}{/${findMod}}`;
 
 it("steps find matches with Mod+G and Mod+Shift+G from the find input", async () => {
   const steps: number[] = [];
-  await using screen = await render(
-    <ThreadFindBar
-      open
-      query="clamp"
-      matchCount={4}
-      status={null}
-      onRetry={() => {}}
-      activeIndex={0}
-      navigationId={1}
-      settled
-      focusRequestId={0}
-      onQueryChange={() => {}}
-      stepRef={() => {}}
-      onStep={(delta) => steps.push(delta)}
-      onClose={() => {}}
-    />,
-    options,
-  );
+  await using screen = await render(<ChatWithFindBar branchOpens={[]} steps={steps} />, options);
   await userEvent.click(screen.getByRole("searchbox", { name: "Find in thread" }));
 
   await userEvent.keyboard(findNext);
