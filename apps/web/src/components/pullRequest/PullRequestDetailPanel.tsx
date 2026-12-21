@@ -139,7 +139,11 @@ import {
   PullRequestReviewMenu,
   type PullRequestComposerRequest,
 } from "./PullRequestComposer";
-import { PullRequestChecksTab, PullRequestSummaryTab } from "./PullRequestSummaryTab";
+import {
+  PullRequestChecksTab,
+  PullRequestCommentsTab,
+  PullRequestSummaryTab,
+} from "./PullRequestSummaryTab";
 import { PullRequestTimelineTab } from "./PullRequestTimelineTab";
 import {
   buildAddSelectionToAgentHandoff,
@@ -314,6 +318,7 @@ const UPDATE_BRANCH_REBASE_FAILURE_HINT = msg(
 
 const TABS: ReadonlyArray<{ value: PullRequestDetailTab; label: string | Msg }> = [
   { value: "summary", label: msg({ context: "pull request tab" })`Summary` },
+  { value: "comments", label: msg({ context: "pull request tab" })`Comments` },
   { value: "checks", label: msg({ context: "pull request tab" })`CI` },
   { value: "guide", label: msg({ context: "pull request tab" })`Guide` },
   { value: "timeline", label: msg({ context: "pull request tab" })`Timeline` },
@@ -638,6 +643,10 @@ export function PullRequestDetailPanel({
       node?.setAttribute("data-panel-focus-default", "");
       scrollerByTab.current.summary = node;
     },
+    comments: (node: HTMLElement | null) => {
+      node?.setAttribute("data-panel-focus-default", "");
+      scrollerByTab.current.comments = node;
+    },
     timeline: (node: HTMLElement | null) => {
       node?.setAttribute("data-panel-focus-default", "");
       scrollerByTab.current.timeline = node;
@@ -647,6 +656,13 @@ export function PullRequestDetailPanel({
       scrollerByTab.current.code = node;
     },
   }));
+  const [unresolvedScope, setUnresolvedScope] = useState<string | null>(null);
+  const showUnresolved = useStableCallback(() => {
+    setUnresolvedScope(tabScopeKey);
+    selectTab("comments");
+    scrollerByTab.current.comments?.scrollTo({ top: 0 });
+  });
+  const showAllComments = useStableCallback(() => setUnresolvedScope(null));
   const setChecksScroller = useStableCallback((node: HTMLDivElement | null) => {
     scrollerByTab.current.checks = node;
   });
@@ -2444,16 +2460,34 @@ export function PullRequestDetailPanel({
                   reference={reference}
                   detail={detail}
                   observedAt={observedAt}
-                  activityPending={activityPending}
                   checksStale={checksStale}
+                  pendingFinding={handoff}
+                  fixCheckLabel={handoffLabels.fixCheck}
+                  {...(canFixFindings ? { onFixFinding: startFixFindingStable } : {})}
+                  onShowUnresolved={showUnresolved}
+                  onRefresh={refreshDetail}
+                  onRefreshChecks={refreshFromHostStable}
+                />
+              </div>
+            ) : null}
+            {mountedTabs.has("comments") ? (
+              <div className={cn("absolute inset-0", tab !== "comments" && "invisible")}>
+                <PullRequestCommentsTab
+                  key={tabScopeKey}
+                  scrollerRef={scrollerRefs.comments}
+                  environmentId={environmentId}
+                  threadRef={threadRef}
+                  reference={reference}
+                  detail={detail}
+                  activityPending={activityPending}
                   activityError={activityError}
                   pendingFinding={handoff}
                   fixFindingLabel={handoffLabels.fixFinding}
-                  fixCheckLabel={handoffLabels.fixCheck}
                   {...(canFixFindings ? { onFixFinding: startFixFindingStable } : {})}
                   {...(attachTarget === null ? {} : { onAddToChat: addCommentToChatStable })}
+                  unresolvedOnly={unresolvedScope === tabScopeKey}
+                  onShowAll={showAllComments}
                   onRefresh={refreshDetail}
-                  onRefreshChecks={refreshFromHostStable}
                 />
               </div>
             ) : null}
