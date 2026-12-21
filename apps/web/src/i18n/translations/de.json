@@ -13927,7 +13927,6 @@
   "641d6a11f72881e1": "Geändert",
   "95bf8e3208cb4785": "Angesehen",
   "3f3738530c034958": "In einem Thread beheben",
-  "b3be3b581c701429": "Bitte berücksichtige die Kommentare im Code.",
   "8f15be5e1d187898": "Weitere Dateien werden geladen...",
   "7629a52e715e3b44": "Zum Review hinzufügen",
   "fd84d6dcf86af841": "Zum Agenten hinzufügen",
@@ -14004,10 +14003,8 @@
   "ba3461d203c55cc3": "Wird geladen...",
   "eeae993d86e0ba3b": "Diff laden",
   "c12888742e7bd0ce": "Auf diese Datei wurde gepusht, seit du sie als angesehen markiert hast.",
-  "d4ccbc96f4d05950": "Geändert",
-  "6594b013f63d2a3a": "Angesehen",
   "687f81dd084a5ab0": "Der Rest dieses Diffs konnte nicht geladen werden.",
-  "b90ab52961cc0ed8": "Datei anzeigen",
+  "6615693e70c77e21": "Datei anzeigen",
   "cf44cf4e3479ea7a": "Alle Commits",
   "d27b1db7f856ec3a": "Dieser Host speichert nicht zentral, welche Dateien du gelesen hast, daher werden diese Häkchen von dieser Umgebung gespeichert. Sie folgen dir zwischen den damit verbundenen Apps, aber die eigene Weboberfläche des Hosts zeigt sie nicht an.",
   "25d20be14de81560": [
@@ -14051,44 +14048,6 @@
   "6d4506b6f3c8fade": "Mit Kommentar wieder öffnen",
   "aaa212f81aa6483f": "Wird veröffentlicht...",
   "c79b18d50cc65904": "Mit Kommentar schließen",
-  "446f0c6ecafe2aef": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Review für ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "Änderungsanfrage",
-              "mr": "Merge Request",
-              "other": "Pull Request"
-            }
-          ],
-          ", ",
-          ["count"],
-          " Kommentar ausstehend"
-        ],
-        "other": [
-          "Review für ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "Änderungsanfrage",
-              "mr": "Merge Request",
-              "other": "Pull Request"
-            }
-          ],
-          ", ",
-          ["count"],
-          " Kommentare ausstehend"
-        ]
-      }
-    ]
-  ],
   "293f5b8cb9b64943": [
     [
       "term",
@@ -14696,7 +14655,6 @@
   "0bfeccb3889fefd7": "Kommentieren",
   "c92c71007261fb79": "Review abgeschickt",
   "1549a5d96bbb3b25": "Genehmigen",
-  "f398801cdffd7c63": "Von dir genehmigt",
   "7a05b13179a956f4": "Ohne Schreibzugriff ist deine Genehmigung sichtbar, zählt aber nicht zu den erforderlichen Reviews.",
   "0521b5748d7f17ca": "Änderungen anfordern",
   "3b15f9504d621ef8": "Das Review konnte nicht abgeschickt werden",

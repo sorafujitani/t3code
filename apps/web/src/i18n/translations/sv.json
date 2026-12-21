@@ -13727,7 +13727,6 @@
   "641d6a11f72881e1": "Ändrad",
   "95bf8e3208cb4785": "Visad",
   "3f3738530c034958": "Åtgärda i en tråd",
-  "b3be3b581c701429": "Åtgärda kommentarerna i koden.",
   "8f15be5e1d187898": "Läser in fler filer...",
   "7629a52e715e3b44": "Lägg till i granskning",
   "fd84d6dcf86af841": "Lägg till för agent",
@@ -13811,10 +13810,8 @@
   "ba3461d203c55cc3": "Läser in...",
   "eeae993d86e0ba3b": "Läs in diff",
   "c12888742e7bd0ce": "Den här filen har fått nya pushar sedan du markerade den som visad.",
-  "d4ccbc96f4d05950": "Ändrad",
-  "6594b013f63d2a3a": "Visad",
   "687f81dd084a5ab0": "Resten av den här diffen kunde inte läsas in.",
-  "b90ab52961cc0ed8": "Visa fil",
+  "6615693e70c77e21": "Visa fil",
   "cf44cf4e3479ea7a": "Alla commits",
   "d27b1db7f856ec3a": "Den här värden sparar ingen delad uppgift om vilka filer du har läst, så de här bockarna sparas av den här miljön. De följer med dig mellan apparna som är anslutna till den, men värdens eget webbgränssnitt visar dem inte.",
   "25d20be14de81560": [
@@ -13859,44 +13856,6 @@
   "6d4506b6f3c8fade": "Öppna igen med kommentar",
   "aaa212f81aa6483f": "Publicerar...",
   "c79b18d50cc65904": "Stäng med kommentar",
-  "446f0c6ecafe2aef": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Granska ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "ändringsbegäran",
-              "mr": "merge request",
-              "other": "pull request"
-            }
-          ],
-          ", ",
-          ["count"],
-          " kommentar väntar"
-        ],
-        "other": [
-          "Granska ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "ändringsbegäran",
-              "mr": "merge request",
-              "other": "pull request"
-            }
-          ],
-          ", ",
-          ["count"],
-          " kommentarer väntar"
-        ]
-      }
-    ]
-  ],
   "293f5b8cb9b64943": [
     "Granska ",
     [
@@ -14542,7 +14501,6 @@
   "0bfeccb3889fefd7": "Kommentar",
   "c92c71007261fb79": "Granskningen skickades",
   "1549a5d96bbb3b25": "Godkänn",
-  "f398801cdffd7c63": "Du godkände",
   "7a05b13179a956f4": "Utan skrivbehörighet syns ditt godkännande, men det räknas inte till de obligatoriska granskningarna.",
   "0521b5748d7f17ca": "Begär ändringar",
   "3b15f9504d621ef8": "Granskningen kunde inte skickas",

@@ -133,9 +133,7 @@ export function getReviewPositionAnchor(position: PullRequestReviewPosition): {
 export function PendingReviewCommentCard({
   comment,
   onRemove,
-  onRequestChanges,
 }: {
-  onRequestChanges?: (() => void) | undefined;
   comment: PendingReviewComment;
   onRemove: () => void;
 }) {
@@ -151,15 +149,10 @@ export function PendingReviewCommentCard({
         <span>
           <T>Pending. Sent when you submit the review</T>
         </span>
-        {onRequestChanges ? (
-          <Button size="xs" variant="outline" className="ml-auto" onClick={onRequestChanges}>
-            {gt`Request changes`}
-          </Button>
-        ) : null}
         <Button
           size="icon-xs"
           variant="ghost"
-          className={onRequestChanges ? undefined : "ml-auto"}
+          className="ml-auto"
           aria-label={gt`Discard this comment`}
           onClick={onRemove}
         >

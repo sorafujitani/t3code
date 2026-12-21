@@ -13595,7 +13595,6 @@
   "641d6a11f72881e1": "Changed",
   "95bf8e3208cb4785": "Viewed",
   "3f3738530c034958": "Fix in a thread",
-  "b3be3b581c701429": "Please address the inline comments.",
   "8f15be5e1d187898": "Loading more files...",
   "7629a52e715e3b44": "Add to review",
   "fd84d6dcf86af841": "Add to agent",
@@ -13679,10 +13678,8 @@
   "ba3461d203c55cc3": "Loading...",
   "eeae993d86e0ba3b": "Load diff",
   "c12888742e7bd0ce": "This file has been pushed to since you marked it viewed.",
-  "d4ccbc96f4d05950": "Changed",
-  "6594b013f63d2a3a": "Viewed",
   "687f81dd084a5ab0": "The rest of this diff could not be loaded.",
-  "b90ab52961cc0ed8": "View file",
+  "6615693e70c77e21": "View file",
   "cf44cf4e3479ea7a": "All commits",
   "d27b1db7f856ec3a": "This host keeps no shared record of which files you have read, so these ticks are kept by this environment. They follow you between the apps connected to it, but the host's own web UI will not show them.",
   "25d20be14de81560": [
@@ -13727,44 +13724,6 @@
   "6d4506b6f3c8fade": "Reopen with comment",
   "aaa212f81aa6483f": "Posting...",
   "c79b18d50cc65904": "Close with comment",
-  "446f0c6ecafe2aef": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Review ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "change request",
-              "mr": "merge request",
-              "other": "pull request"
-            }
-          ],
-          ", ",
-          ["count"],
-          " comment pending"
-        ],
-        "other": [
-          "Review ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "change request",
-              "mr": "merge request",
-              "other": "pull request"
-            }
-          ],
-          ", ",
-          ["count"],
-          " comments pending"
-        ]
-      }
-    ]
-  ],
   "293f5b8cb9b64943": [
     "Review ",
     [
@@ -14417,7 +14376,6 @@
   "0bfeccb3889fefd7": "Comment",
   "c92c71007261fb79": "Review submitted",
   "1549a5d96bbb3b25": "Approve",
-  "f398801cdffd7c63": "You approved",
   "7a05b13179a956f4": "Without write access, your approval is visible but doesn't count toward required reviews.",
   "0521b5748d7f17ca": "Request changes",
   "3b15f9504d621ef8": "The review could not be submitted",

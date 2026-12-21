@@ -5,9 +5,9 @@ import type {
   PullRequestRef,
   PullRequestReviewVerdict,
 } from "@t3tools/contracts";
-import { ChevronDownIcon, MessageSquareIcon, Trash2Icon, XIcon } from "lucide-react";
-import { msg, T, useGT, useMessages, plural, part, select } from "gt-react";
-import { useRef, useState } from "react";
+import { CheckIcon, ChevronDownIcon, MessageSquareIcon, Trash2Icon, XIcon } from "lucide-react";
+import { msg, T, useGT, useMessages, select } from "gt-react";
+import { useRef, useState, type RefObject } from "react";
 
 import {
   Menu,
@@ -20,7 +20,7 @@ import {
 } from "../ui/menu";
 import { Button } from "../ui/button";
 import { OpenPopupRegistration } from "../ui/open-popups";
-import { Popover, PopoverClose, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
+import { Popover, PopoverClose, PopoverPopup, PopoverTitle } from "../ui/popover";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { PullRequestCommentForm } from "./PullRequestCommentForm";
 import { PullRequestReviewForm, VERDICTS } from "./PullRequestReviewForm";
@@ -57,14 +57,25 @@ function useCommentLabel(detail: PullRequestDetailView) {
 }
 
 export function PullRequestReviewMenu({
+  anchor,
+  reference,
+  approved,
   detail,
   onOpen,
 }: {
   detail: PullRequestDetailView;
+  anchor: RefObject<HTMLButtonElement | null>;
+  reference: PullRequestRef;
+  approved?: boolean;
   onOpen: (request: PullRequestComposerRequest) => void;
 }) {
   const gt = useGT();
   const resolve = useMessages();
+  const reviewKey = pullRequestReviewKey(reference);
+  const pendingCount = usePendingReviewComments(reference).length;
+  const hasDraft = usePullRequestReviewStore((store) =>
+    Boolean(store.summaries[reviewKey]?.trim() || store.commentBodies[reviewKey]?.trim()),
+  );
   const commentLabel = useCommentLabel(detail);
   const canComment = detail.capabilities.comment && detail.viewerPermissions.comment;
   const verdicts = allowedVerdicts(detail);
@@ -72,13 +83,23 @@ export function PullRequestReviewMenu({
   const label = verdicts.length > 0 ? gt({ context: "noun, composer mode" })`Review` : commentLabel;
   const trigger = (
     <Button
+      ref={anchor}
       size="xs"
       variant="outline"
       aria-label={label}
       onClick={verdicts.length === 0 ? () => onOpen({ mode: "comment" }) : undefined}
     >
-      <MessageSquareIcon aria-hidden className="size-3.5" />
+      {approved ? (
+        <CheckIcon aria-hidden className="size-3.5 text-success-foreground" />
+      ) : (
+        <MessageSquareIcon aria-hidden className="size-3.5" />
+      )}
       <span className="@max-[34rem]/pr-header:hidden">{label}</span>
+      {pendingCount > 0 ? (
+        <span className="tabular-nums">({pendingCount})</span>
+      ) : hasDraft ? (
+        <span className="size-1.5 rounded-full bg-info" />
+      ) : null}
       {verdicts.length > 0 ? <ChevronDownIcon aria-hidden className="size-3" /> : null}
     </Button>
   );
@@ -113,6 +134,7 @@ export function PullRequestReviewMenu({
 }
 
 export function PullRequestComposer({
+  anchor,
   environmentId,
   reference,
   detail,
@@ -135,6 +157,7 @@ export function PullRequestComposer({
   ) => Promise<{ readonly commentPosted: boolean }>;
   onCommented: () => void;
   onReviewSubmitted: () => void;
+  anchor: RefObject<HTMLButtonElement | null>;
   openReviewRequest?: PullRequestComposerRequest | undefined;
 }) {
   const gt = useGT();
@@ -147,12 +170,7 @@ export function PullRequestComposer({
   const reviewRef = useRef<HTMLTextAreaElement>(null);
   const pendingComments = usePendingReviewComments(reference);
   const clearComments = usePullRequestReviewStore((store) => store.clear);
-  // Unsent summaries outlive the popover; select a boolean to avoid per-keystroke renders.
   const reviewKey = pullRequestReviewKey(reference);
-  const summaryStarted = usePullRequestReviewStore(
-    (store) => (store.summaries[reviewKey] ?? "").trim().length > 0,
-  );
-  const reviewStarted = pendingComments.length > 0 || summaryStarted;
   const [answeredOpenRequest, setAnsweredOpenRequest] = useState(openReviewRequest);
   if (openReviewRequest !== answeredOpenRequest) {
     setAnsweredOpenRequest(openReviewRequest);
@@ -171,64 +189,12 @@ export function PullRequestComposer({
   const mode = canComment ? (verdicts.length === 0 ? "comment" : requestedMode) : "review";
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        if (next) setRequestedMode(reviewStarted ? "review" : "comment");
-        setOpen(next);
-      }}
-    >
+    <Popover open={open} onOpenChange={setOpen}>
       {open ? <OpenPopupRegistration /> : null}
-      <PopoverTrigger
-        render={<Button size="icon" variant="glass" />}
-        aria-label={
-          pendingComments.length > 0
-            ? gt`${plural(
-                { count: pendingComments.length },
-                {
-                  one: part`Review ${select(
-                    { term },
-                    {
-                      mr: "merge request",
-                      cr: "change request",
-                      other: "pull request",
-                    },
-                  )}, ${{ count: pendingComments.length }} comment pending`,
-                  other: part`Review ${select(
-                    { term },
-                    {
-                      mr: "merge request",
-                      cr: "change request",
-                      other: "pull request",
-                    },
-                  )}, ${{ count: pendingComments.length }} comments pending`,
-                },
-              )}`
-            : reviewStarted || !canComment
-              ? gt`Review ${select(
-                  { term },
-                  {
-                    mr: "merge request",
-                    cr: "change request",
-                    other: "pull request",
-                  },
-                )}`
-              : commentLabel
-        }
-      >
-        <MessageSquareIcon className="size-4" />
-        {pendingComments.length > 0 ? (
-          <span
-            aria-hidden
-            className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-info px-1 text-3xs font-semibold tabular-nums text-white"
-          >
-            {pendingComments.length}
-          </span>
-        ) : null}
-      </PopoverTrigger>
       <PopoverPopup
+        anchor={anchor}
         keepMounted
-        side="top"
+        side="bottom"
         align="end"
         sideOffset={8}
         width="lg"

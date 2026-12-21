@@ -14959,7 +14959,6 @@
   "641d6a11f72881e1": "Zmienione",
   "95bf8e3208cb4785": "Przeglągnięte",
   "3f3738530c034958": "Napraw w wątku",
-  "b3be3b581c701429": "Proszę o uwzględnienie komentarzy w kodzie.",
   "8f15be5e1d187898": "Wczytywanie kolejnych plików...",
   "7629a52e715e3b44": "Dodaj do przeglądu",
   "fd84d6dcf86af841": "Dodaj do agenta",
@@ -15047,10 +15046,8 @@
   "ba3461d203c55cc3": "Wczytywanie...",
   "eeae993d86e0ba3b": "Wczytaj różnice",
   "c12888742e7bd0ce": "Do tego pliku ktoś wykonał push od momentu oznaczenia jako przeglągnięty.",
-  "d4ccbc96f4d05950": "Zmienione",
-  "6594b013f63d2a3a": "Przeglągnięte",
   "687f81dd084a5ab0": "Nie udało się wczytać pozostałej części tych różnic.",
-  "b90ab52961cc0ed8": "Wyświetl plik",
+  "6615693e70c77e21": "Wyświetl plik",
   "cf44cf4e3479ea7a": "Wszystkie commity",
   "d27b1db7f856ec3a": "Ten host nie przechowuje wspólnego zapisu, które pliki przeczytałeś, więc te znaczniki są przechowywane przez to środowisko. Towarzyszą Ci między aplikacjami z nim połączonymi, ale własny interfejs webowy hosta nie będzie ich wyświetlał.",
   "25d20be14de81560": [
@@ -15095,74 +15092,6 @@
   "6d4506b6f3c8fade": "Otwórz ponownie z komentarzem",
   "aaa212f81aa6483f": "Publikowanie...",
   "c79b18d50cc65904": "Zamknij z komentarzem",
-  "446f0c6ecafe2aef": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [
-          "Przejrzyj ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "change request",
-              "mr": "merge request",
-              "other": "pull request"
-            }
-          ],
-          ", ",
-          ["count"],
-          " komentarze oczekują"
-        ],
-        "many": [
-          "Przejrzyj ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "change request",
-              "mr": "merge request",
-              "other": "pull request"
-            }
-          ],
-          ", ",
-          ["count"],
-          " komentarzy oczekuje"
-        ],
-        "one": [
-          "Przejrzyj ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "change request",
-              "mr": "merge request",
-              "other": "pull request"
-            }
-          ],
-          ", ",
-          ["count"],
-          " komentarz oczekuje"
-        ],
-        "other": [
-          "Przejrzyj ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "change request",
-              "mr": "merge request",
-              "other": "pull request"
-            }
-          ],
-          ", ",
-          ["count"],
-          " komentarzy oczekuje"
-        ]
-      }
-    ]
-  ],
   "293f5b8cb9b64943": [
     "Przejrzyj ",
     [
@@ -15824,7 +15753,6 @@
   "0bfeccb3889fefd7": "Skomentuj",
   "c92c71007261fb79": "Przesłano przegląd",
   "1549a5d96bbb3b25": "Zatwierdź",
-  "f398801cdffd7c63": "Zatwierdzono przez Ciebie",
   "7a05b13179a956f4": "Bez uprawnień do zapisu Twoje zatwierdzenie jest widoczne, ale nie liczy się do wymaganych przeglądów.",
   "0521b5748d7f17ca": "Zażądaj zmian",
   "3b15f9504d621ef8": "Nie udało się przesłać przeglądu",

@@ -13863,7 +13863,6 @@
   "641d6a11f72881e1": "Modifié",
   "95bf8e3208cb4785": "Vu",
   "3f3738530c034958": "Corriger dans un fil",
-  "b3be3b581c701429": "Merci de prendre en compte les commentaires dans le code.",
   "8f15be5e1d187898": "Chargement d’autres fichiers...",
   "7629a52e715e3b44": "Ajouter à la revue",
   "fd84d6dcf86af841": "Ajouter à l’agent",
@@ -13947,10 +13946,8 @@
   "ba3461d203c55cc3": "Chargement...",
   "eeae993d86e0ba3b": "Charger le diff",
   "c12888742e7bd0ce": "Ce fichier a reçu un push depuis que vous l’avez marqué comme vu.",
-  "d4ccbc96f4d05950": "Modifié",
-  "6594b013f63d2a3a": "Vu",
   "687f81dd084a5ab0": "Impossible de charger le reste de ce diff.",
-  "b90ab52961cc0ed8": "Voir le fichier",
+  "6615693e70c77e21": "Voir le fichier",
   "cf44cf4e3479ea7a": "Tous les commits",
   "d27b1db7f856ec3a": "Cet hôte ne garde aucune trace partagée des fichiers que vous avez lus ; ces coches sont donc conservées par cet environnement. Elles vous suivent entre les apps qui y sont connectées, mais l’interface web de l’hôte ne les affichera pas.",
   "25d20be14de81560": [
@@ -13995,44 +13992,6 @@
   "6d4506b6f3c8fade": "Rouvrir avec un commentaire",
   "aaa212f81aa6483f": "Publication...",
   "c79b18d50cc65904": "Fermer avec un commentaire",
-  "446f0c6ecafe2aef": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Revue de la ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "demande de modification",
-              "mr": "merge request",
-              "other": "pull request"
-            }
-          ],
-          ", ",
-          ["count"],
-          " commentaire en attente"
-        ],
-        "other": [
-          "Revue de la ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "demande de modification",
-              "mr": "merge request",
-              "other": "pull request"
-            }
-          ],
-          ", ",
-          ["count"],
-          " commentaires en attente"
-        ]
-      }
-    ]
-  ],
   "293f5b8cb9b64943": [
     "Revue de la ",
     [
@@ -14680,7 +14639,6 @@
   "0bfeccb3889fefd7": "Commenter",
   "c92c71007261fb79": "Revue soumise",
   "1549a5d96bbb3b25": "Approuver",
-  "f398801cdffd7c63": "Vous avez approuvé",
   "7a05b13179a956f4": "Sans accès en écriture, votre approbation est visible mais ne compte pas pour les revues requises.",
   "0521b5748d7f17ca": "Demander des modifications",
   "3b15f9504d621ef8": "Impossible de soumettre la revue",

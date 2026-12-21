@@ -40,7 +40,7 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   Columns2Icon,
-  FileTextIcon,
+  EyeIcon,
   FlaskConicalOffIcon,
   FolderTreeIcon,
   InfoIcon,
@@ -340,20 +340,24 @@ function FileViewedToggle({
   if (viewedFiles === null || !viewedFiles.enabled) return stat;
   const viewed = viewedFiles.isViewed(path);
   const stale = viewedFiles.isStale(path);
+  const label = stale
+    ? gt({ context: "file changed since viewed" })`Changed`
+    : gt({ context: "file marked as viewed" })`Viewed`;
   return (
-    <span className="flex items-center gap-3">
+    <span className="flex items-center gap-1.5">
       {stat}
-      <label
-        data-viewed-toggle=""
-        className="flex h-8 w-18 shrink-0 cursor-pointer select-none items-center gap-1.5 text-2xs text-muted-foreground"
-        onClick={(event) => event.stopPropagation()}
+      <SharedTooltipTrigger
+        label={stale ? <T>This file has been pushed to since you marked it viewed.</T> : label}
+        render={
+          <label
+            data-viewed-toggle=""
+            className="relative flex size-8 shrink-0 cursor-pointer select-none items-center justify-center"
+            onClick={(event) => event.stopPropagation()}
+          />
+        }
       >
         <Checkbox
-          aria-label={
-            stale
-              ? gt({ context: "file changed since viewed" })`Changed`
-              : gt({ context: "file marked as viewed" })`Viewed`
-          }
+          aria-label={label}
           checked={viewed}
           onCheckedChange={(next, details) =>
             viewedFiles.setFileViewed(
@@ -364,23 +368,12 @@ function FileViewedToggle({
           }
         />
         {stale ? (
-          <SharedTooltipTrigger
-            render={<span className="text-warning-foreground" />}
-            label={
-              <>
-                <T>This file has been pushed to since you marked it viewed.</T>
-              </>
-            }
-            side="bottom"
-          >
-            <T context="file changed since viewed">Changed</T>
-          </SharedTooltipTrigger>
-        ) : (
-          <span className="@max-xs:hidden">
-            <T context="file marked as viewed">Viewed</T>
-          </span>
-        )}
-      </label>
+          <span
+            aria-hidden
+            className="pointer-events-none absolute top-0.5 right-0.5 size-1.5 rounded-full bg-warning-foreground"
+          />
+        ) : null}
+      </SharedTooltipTrigger>
     </span>
   );
 }
@@ -760,13 +753,11 @@ function PullRequestCodeTab({
     onRequestChanges !== undefined;
 
   const requestChanges = canRequestChanges
-    ? (url?: string) => {
+    ? (url: string) => {
         const store = usePullRequestReviewStore.getState();
         const summary = store.summaries[reviewKey] ?? "";
-        if (url && !summary.split("\n").includes(url)) {
+        if (!summary.split("\n").includes(url)) {
           store.setSummary(reviewKey, summary.trim() ? summary + "\n\n" + url : url);
-        } else if (!url && !summary.trim() && detail.provider === "github") {
-          store.setSummary(reviewKey, gt`Please address the inline comments.`);
         }
         onRequestChanges();
       }
@@ -1343,17 +1334,22 @@ function PullRequestCodeTab({
               deletions={deletions}
               className="font-mono text-2xs"
             />
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={(event) => {
-                event.stopPropagation();
-                openFile(item.fileDiff);
-              }}
+            <SharedTooltipTrigger
+              label={gt`View file`}
+              render={
+                <Button
+                  size="icon-xs"
+                  variant="ghost-muted"
+                  aria-label={gt`View file`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    openFile(item.fileDiff);
+                  }}
+                />
+              }
             >
-              <FileTextIcon aria-hidden className="size-3.5" />
-              <T>View file</T>
-            </Button>
+              <EyeIcon aria-hidden className="size-4" />
+            </SharedTooltipTrigger>
           </span>
         }
       />
@@ -1471,7 +1467,7 @@ function PullRequestCodeTab({
             <Button
               size="xs"
               variant="outline"
-              onClick={() => requestChanges(comment.url ?? undefined)}
+              onClick={() => comment.url && requestChanges(comment.url)}
             >
               {gt`Request changes`}
             </Button>
@@ -1507,19 +1503,6 @@ function PullRequestCodeTab({
     />
   );
 
-  const queueComment = (draft: DraftAnchor, body: string) => {
-    addComment(reviewKey, {
-      id: nextPendingReviewCommentId(),
-      path: draft.path,
-      ...(draft.oldPath === null ? {} : { oldPath: draft.oldPath }),
-      ...(draft.startPosition === undefined ? {} : { startPosition: draft.startPosition }),
-      position: draft.position,
-      body,
-    });
-    setDraft(null);
-    setSelectedLines(null);
-  };
-
   const renderAnnotation = (...[annotation]: CodeViewAnnotationArgs<ReviewAnnotationGroup>) => (
     // Folded resolved conversations alone add no row, so the code reads straight through.
     <div className="relative font-sans text-foreground has-[>:not([data-resolved-threads])]:py-1">
@@ -1548,7 +1531,6 @@ function PullRequestCodeTab({
         <PendingReviewCommentCard
           key={comment.id}
           comment={comment}
-          onRequestChanges={requestChanges ? () => requestChanges() : undefined}
           onRemove={() => removeComment(reviewKey, comment.id)}
         />
       ))}
@@ -1562,30 +1544,17 @@ function PullRequestCodeTab({
           rangeLabel={`${draft.path}:${getReviewPositionAnchor(draft.position).line}`}
           completionScope={canCommentOnLines ? completionScope : null}
           submitLabel={canCommentOnLines ? gt`Add to review` : gt`Add to agent`}
-          secondaryAction={[
-            ...(canCommentOnLines && onAddToAgentSelection
-              ? [
-                  {
-                    label: gt`Add to agent`,
-                    onAction: (text: string) =>
-                      finishSelection(draft, text, (comment) =>
-                        onAddToAgentSelection({ comment, request: text }),
-                      ),
-                  },
-                ]
-              : []),
-            ...(canCommentOnLines && requestChanges
-              ? [
-                  {
-                    label: gt`Request changes`,
-                    onAction: (body: string) => {
-                      queueComment(draft, body);
-                      requestChanges();
-                    },
-                  },
-                ]
-              : []),
-          ]}
+          {...(canCommentOnLines && onAddToAgentSelection
+            ? {
+                secondaryAction: {
+                  label: gt`Add to agent`,
+                  onAction: (text: string) =>
+                    finishSelection(draft, text, (comment) =>
+                      onAddToAgentSelection({ comment, request: text }),
+                    ),
+                },
+              }
+            : {})}
           onCancel={() => {
             setDraft(null);
             setSelectedLines(null);
@@ -1599,7 +1568,16 @@ function PullRequestCodeTab({
               }
               return;
             }
-            queueComment(draft, body);
+            addComment(reviewKey, {
+              id: nextPendingReviewCommentId(),
+              path: draft.path,
+              ...(draft.oldPath === null ? {} : { oldPath: draft.oldPath }),
+              ...(draft.startPosition === undefined ? {} : { startPosition: draft.startPosition }),
+              position: draft.position,
+              body,
+            });
+            setDraft(null);
+            setSelectedLines(null);
           }}
         />
       ) : null}

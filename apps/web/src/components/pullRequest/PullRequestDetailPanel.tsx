@@ -120,7 +120,6 @@ import { PullRequestActionsMenu } from "./PullRequestActionsMenu";
 import {
   PullRequestApproveWorkflowsButton,
   PullRequestCheckoutMenu,
-  PullRequestApproveAction,
   PullRequestPrimaryAction,
   PullRequestResolveConflictsButton,
 } from "./PullRequestDetailActions";
@@ -493,6 +492,7 @@ export function PullRequestDetailPanel({
   );
   useEnvironmentQuery(pullRequestEnvironment.changeBreakdown({ environmentId, input: reference }));
   const [threadPickerOpen, setThreadPickerOpen] = useState(false);
+  const reviewAnchor = useRef<HTMLButtonElement>(null);
   const [openReviewRequest, setOpenReviewRequest] = useState<PullRequestComposerRequest>();
   const backgroundThread = use(BackgroundThreadContext);
   // The panel's own window: a thread pop-out's panel must not take the main window's keys.
@@ -1734,7 +1734,6 @@ export function PullRequestDetailPanel({
           outcomes: reviewOutcomes,
         })
       : null;
-  const approvalAdvisory = detail?.viewerPermissions.approvalAdvisory === true;
 
   const checkoutControl =
     context === "page" ? (
@@ -1873,26 +1872,12 @@ export function PullRequestDetailPanel({
                 />
               ) : null}
               {canWriteSourceControl ? (
-                <PullRequestReviewMenu detail={detail} onOpen={setOpenReviewRequest} />
-              ) : null}
-              {viewerReview !== null ? (
-                <PullRequestApproveAction
-                  key={pullRequestKey}
-                  environmentId={environmentId}
+                <PullRequestReviewMenu
+                  anchor={reviewAnchor}
                   reference={reference}
-                  pullRequestKey={pullRequestKey}
-                  headSha={shownHeadSha}
-                  viewerReview={viewerReview}
-                  reviewsReadAt={activityQuery.dataUpdatedAt}
-                  emphasized={
-                    !approvalAdvisory &&
-                    !stackOwnsMerge &&
-                    primaryAction !== "merge" &&
-                    primaryAction !== "enable-auto-merge"
-                  }
-                  approvalAdvisory={approvalAdvisory}
-                  onFinishReview={() => setOpenReviewRequest({ mode: "review" })}
-                  onApproved={refreshDetail}
+                  approved={viewerReview === "approved"}
+                  detail={detail}
+                  onOpen={setOpenReviewRequest}
                 />
               ) : null}
               {canWriteSourceControl && freshness?.methods.includes("merge") ? (
@@ -2608,27 +2593,26 @@ export function PullRequestDetailPanel({
         ) : null}
       </div>
 
-      {detail ? (
-        <div className="absolute right-4 bottom-3 z-20">
-          <PullRequestComposer
-            key={JSON.stringify([
-              environmentId,
-              reference.projectId,
-              reference.host,
-              reference.repository,
-              reference.number,
-            ])}
-            environmentId={environmentId}
-            reference={reference}
-            detail={detail}
-            shownHeadSha={shownHeadSha}
-            actionPending={actionPending}
-            onCommentAction={performCommentAction}
-            onCommented={refreshDetail}
-            onReviewSubmitted={refreshDetail}
-            openReviewRequest={openReviewRequest}
-          />
-        </div>
+      {detail && canWriteSourceControl ? (
+        <PullRequestComposer
+          anchor={reviewAnchor}
+          key={JSON.stringify([
+            environmentId,
+            reference.projectId,
+            reference.host,
+            reference.repository,
+            reference.number,
+          ])}
+          environmentId={environmentId}
+          reference={reference}
+          detail={detail}
+          shownHeadSha={shownHeadSha}
+          actionPending={actionPending}
+          onCommentAction={performCommentAction}
+          onCommented={refreshDetail}
+          onReviewSubmitted={refreshDetail}
+          openReviewRequest={openReviewRequest}
+        />
       ) : null}
     </div>
   );

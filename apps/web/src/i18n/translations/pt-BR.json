@@ -13825,7 +13825,6 @@
   "641d6a11f72881e1": "Alterado",
   "95bf8e3208cb4785": "Visto",
   "3f3738530c034958": "Corrigir em uma thread",
-  "b3be3b581c701429": "Por favor, atenda aos comentários no código.",
   "8f15be5e1d187898": "Carregando mais arquivos...",
   "7629a52e715e3b44": "Adicionar à revisão",
   "fd84d6dcf86af841": "Adicionar ao agente",
@@ -13908,10 +13907,8 @@
   "ba3461d203c55cc3": "Carregando...",
   "eeae993d86e0ba3b": "Carregar diff",
   "c12888742e7bd0ce": "Houve push neste arquivo desde que você o marcou como visto.",
-  "d4ccbc96f4d05950": "Alterado",
-  "6594b013f63d2a3a": "Visto",
   "687f81dd084a5ab0": "Não foi possível carregar o restante deste diff.",
-  "b90ab52961cc0ed8": "Ver arquivo",
+  "6615693e70c77e21": "Ver arquivo",
   "cf44cf4e3479ea7a": "Todos os commits",
   "d27b1db7f856ec3a": "Este host não mantém um registro compartilhado de quais arquivos você leu, então estas marcações são mantidas por este ambiente. Elas acompanham você entre os apps conectados a ele, mas a interface web do próprio host não as mostra.",
   "25d20be14de81560": [
@@ -13956,44 +13953,6 @@
   "6d4506b6f3c8fade": "Reabrir com comentário",
   "aaa212f81aa6483f": "Publicando...",
   "c79b18d50cc65904": "Fechar com comentário",
-  "446f0c6ecafe2aef": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Revisar ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "a solicitação de alteração",
-              "mr": "o merge request",
-              "other": "o pull request"
-            }
-          ],
-          ", ",
-          ["count"],
-          " comentário pendente"
-        ],
-        "other": [
-          "Revisar ",
-          [
-            "term",
-            "select",
-            {
-              "cr": "a solicitação de alteração",
-              "mr": "o merge request",
-              "other": "o pull request"
-            }
-          ],
-          ", ",
-          ["count"],
-          " comentários pendentes"
-        ]
-      }
-    ]
-  ],
   "293f5b8cb9b64943": [
     "Revisar ",
     [
@@ -14648,7 +14607,6 @@
   "0bfeccb3889fefd7": "Comentar",
   "c92c71007261fb79": "Revisão enviada",
   "1549a5d96bbb3b25": "Aprovar",
-  "f398801cdffd7c63": "Você aprovou",
   "7a05b13179a956f4": "Sem acesso de escrita, sua aprovação fica visível, mas não conta para as revisões obrigatórias.",
   "0521b5748d7f17ca": "Solicitar alterações",
   "3b15f9504d621ef8": "Não foi possível enviar a revisão",
