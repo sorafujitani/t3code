@@ -83,11 +83,18 @@ Run `vp run dist:desktop:artifact --help` for `--arch`, `--signed`, and `--keep-
 
 ### Install this checkout on macOS
 
-Run `vp run app-sync` to build this checkout and replace
-`/Applications/T3 Code (Beta).app` without keeping a backup of the previous app.
-The local app has no automatic update feed. Quit and reopen T3 Code after the
-command finishes; the command does not restart the running app or change its
-conversation data.
+Run `vp run app-sync` to install this checkout at `/Applications/T3 Code (Beta).app`.
+Quit and reopen T3 Code to use it. The command leaves running sessions and conversation
+data alone. There is no automatic update feed.
+
+For local signing, put the 40-character certificate fingerprint of a dedicated code signing
+identity in `~/.config/t3code/local-signing-identity`. A self-signed app gets Keychain
+approval per build. To preserve that approval, app-sync keeps the installed launcher and
+signs subsequent updates under `~/Library/Application Support/T3 Code Local Builds`.
+The launcher checks the pinned certificate and runtime identifier before loading an update.
+Changing the launcher, Electron version, app version, architecture or certificate replaces
+the launcher and may require **Always Allow** again. Remove the identity file to return
+to ad-hoc installs.
 
 ### Linux AppImage prerequisites
 
