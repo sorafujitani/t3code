@@ -14253,32 +14253,6 @@
     ["repository"],
     ". Branches locais e worktrees não mudam."
   ],
-  "3ae42022232d13ad": [
-    "A API da área de transferência não está disponível ao copiar o comando de checkout ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "da solicitação de alteração",
-        "mr": "do merge request",
-        "other": "do pull request"
-      }
-    ],
-    "."
-  ],
-  "ba39a0152a285150": [
-    "Falha ao copiar o comando de checkout ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "da solicitação de alteração",
-        "mr": "do merge request",
-        "other": "do pull request"
-      }
-    ],
-    " para a área de transferência."
-  ],
   "becf3e34a74397c7": "Não foi possível verificar a participação na pilha",
   "6b9d2b7e175ebfa0": "Verificando a participação na pilha…",
   "d3e7281c3d7f33f1": "Merge automático",
@@ -14305,7 +14279,6 @@
     ]
   ],
   "b480c8093f9b7b71": "Copiar comando de checkout",
-  "3acbd8f94b6b0560": "Comando de checkout copiado",
   "3f045546196dfa10": [
     "Copiar o branch ",
     [
@@ -14399,14 +14372,6 @@
     ", ou esta conta não tem acesso a ela."
   ],
   "6d2ebc126fb570a9": "Tentar consultar a pilha novamente",
-  "9c81bb6cea0a08fa": [
-    "atualizado",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "ed94b223bff0eb75": "Detalhes técnicos",
   "9e3dc1ceb802ad3d": "Carregando os pull requests",
   "48cc5f346d634d9b": [

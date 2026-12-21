@@ -14155,32 +14155,6 @@
     ["repository"],
     ". Lokala grenar och worktrees ändras inte."
   ],
-  "3ae42022232d13ad": [
-    "Urklipps-API:t är inte tillgängligt vid kopiering av checkout-kommandot för ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
-    ],
-    "."
-  ],
-  "ba39a0152a285150": [
-    "Kunde inte kopiera checkout-kommandot för ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
-    ],
-    " till urklipp."
-  ],
   "becf3e34a74397c7": "Kunde inte kontrollera medlemskap i stacken",
   "6b9d2b7e175ebfa0": "Kontrollerar medlemskap i stacken…",
   "d3e7281c3d7f33f1": "Automatisk merge",
@@ -14207,7 +14181,6 @@
     ]
   ],
   "b480c8093f9b7b71": "Kopiera utcheckningskommando",
-  "3acbd8f94b6b0560": "Utcheckningskommandot kopierades",
   "3f045546196dfa10": [
     "Kopiera grenen för ",
     [
@@ -14292,14 +14265,6 @@
     ", eller så kan det här kontot inte se den."
   ],
   "6d2ebc126fb570a9": "Försök slå upp stacken igen",
-  "9c81bb6cea0a08fa": [
-    "uppdaterad",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "ed94b223bff0eb75": "Tekniska detaljer",
   "9e3dc1ceb802ad3d": "Läser in pull requests",
   "48cc5f346d634d9b": [

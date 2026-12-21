@@ -14028,32 +14028,6 @@
     ["repository"],
     ". Local branches and worktrees are not changed."
   ],
-  "3ae42022232d13ad": [
-    "Clipboard API is unavailable while copying ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " checkout command."
-  ],
-  "ba39a0152a285150": [
-    "Failed to copy ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " checkout command to the clipboard."
-  ],
   "becf3e34a74397c7": "Couldn't check stack membership",
   "6b9d2b7e175ebfa0": "Checking stack membership…",
   "d3e7281c3d7f33f1": "Auto-merge",
@@ -14081,7 +14055,6 @@
     ]
   ],
   "b480c8093f9b7b71": "Copy checkout command",
-  "3acbd8f94b6b0560": "Checkout command copied",
   "3f045546196dfa10": [
     "Copy ",
     [
@@ -14167,14 +14140,6 @@
     ", or this account can't see it."
   ],
   "6d2ebc126fb570a9": "Retry stack lookup",
-  "9c81bb6cea0a08fa": [
-    "updated",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "ed94b223bff0eb75": "Technical details",
   "9e3dc1ceb802ad3d": "Loading pull requests",
   "48cc5f346d634d9b": [

@@ -14219,32 +14219,6 @@
     ["repository"],
     ". Las ramas locales y los worktrees no cambian."
   ],
-  "3ae42022232d13ad": [
-    "La API del portapapeles no está disponible al copiar el comando de checkout de la ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "solicitud de cambios",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "."
-  ],
-  "ba39a0152a285150": [
-    "No se pudo copiar el comando de checkout de la ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "solicitud de cambios",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " al portapapeles."
-  ],
   "becf3e34a74397c7": "No se pudo comprobar la pertenencia a la pila",
   "6b9d2b7e175ebfa0": "Comprobando la pertenencia a la pila…",
   "d3e7281c3d7f33f1": "Fusión automática",
@@ -14271,7 +14245,6 @@
     ]
   ],
   "b480c8093f9b7b71": "Copiar el comando de checkout",
-  "3acbd8f94b6b0560": "Comando de checkout copiado",
   "3f045546196dfa10": [
     "Copiar la rama de la ",
     [
@@ -14356,14 +14329,6 @@
     ", o que esta cuenta no pueda verla."
   ],
   "6d2ebc126fb570a9": "Reintentar la búsqueda de la pila",
-  "9c81bb6cea0a08fa": [
-    "actualizado",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "ed94b223bff0eb75": "Detalles técnicos",
   "9e3dc1ceb802ad3d": "Cargando pull requests",
   "48cc5f346d634d9b": [

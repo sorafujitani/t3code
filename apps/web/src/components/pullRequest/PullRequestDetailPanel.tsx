@@ -51,7 +51,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { msg, T, useGT, useMessages, Var, select, plural, part, type Msg } from "gt-react";
+import { msg, T, useGT, useMessages, select, plural, part, type Msg } from "gt-react";
 
 import { m } from "~/i18n/messages";
 
@@ -92,7 +92,6 @@ import { PullRequestChangeBreakdownStat } from "./PullRequestChangeBreakdownStat
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { PullRequestThreadLinks } from "./PullRequestThreadLinks";
 import { vcsEnvironment } from "~/state/vcs";
-import { RelativeTime } from "~/components/RelativeTime";
 import { useUiStateStore } from "~/uiStateStore";
 
 import { BackgroundThreadContext } from "../chat/backgroundThread";
@@ -156,7 +155,6 @@ import {
   buildPullRequestContext,
   buildResolveConflictsPrompt,
   latestPullRequestReviewOutcomes,
-  loadingPullRequestCheckoutCommand,
   isPullRequestNotFound,
   isStackedPullRequestBase,
   pullRequestActionNeedsHostRefresh,
@@ -329,14 +327,6 @@ const TABS: ReadonlyArray<{ value: PullRequestDetailTab; label: string | Msg }> 
 const loadCodeTab = () => import("./PullRequestCodeTab");
 const PullRequestCodeTab = lazy(loadCodeTab);
 
-function reportCheckoutCommandError(error: Error) {
-  toastManager.add({
-    type: "error",
-    title: m(msg("Could not copy checkout command")),
-    description: error.message,
-  });
-}
-
 function resolvePullRequestReference(
   requestedReference: PullRequestRef,
   repositoryIdentity: Parameters<typeof resolvePullRequestReferenceHost>[1],
@@ -469,7 +459,6 @@ export function PullRequestDetailPanel({
   const reference = internPullRequestReference(
     resolvePullRequestReference(requestedReference, repositoryIdentity, supportsThreadPullRequests),
   );
-  const loadingCheckoutCommand = loadingPullRequestCheckoutCommand(reference, repositoryIdentity);
   const referenceHost = pullRequestReferenceHostTarget(reference, repositoryIdentity);
   const unavailableHostUrl = referenceHost.url;
   const matchingListEntry =
@@ -795,15 +784,6 @@ export function PullRequestDetailPanel({
     detail?.author && repositoryUrl !== null
       ? hostClient.authorProfileUrl(detail.author, repositoryUrl)
       : null;
-  const checkoutCommand = handoffSummary
-    ? pullRequestCheckoutCommand(
-        handoffSummary.provider,
-        handoffSummary.number,
-        handoffSummary.headBranch,
-        detail?.headRepositoryNameWithOwner,
-        sourceControlClients.parseChangeRequestUrl(handoffSummary.url)?.link.repositoryUrl ?? null,
-      )
-    : loadingCheckoutCommand;
   const branchRefsQuery = useEnvironmentQuery(
     detail === null
       ? null
@@ -1774,8 +1754,7 @@ export function PullRequestDetailPanel({
     />
   );
 
-  // The summary renders every comment; these change with every query state, and a new handler
-  // would re-render that whole tree. They are only called from events.
+  // Keep event handlers stable so query updates do not re-render every comment.
   const settleRevealStable = useStableCallback(settleReveal);
   const startFixFindingStable = useStableCallback(startFixFinding);
   const addCommentToChatStable = useStableCallback(addCommentToChat);
@@ -1786,8 +1765,6 @@ export function PullRequestDetailPanel({
       <PullRequestDetailGhost
         seed={matchingListEntry}
         summary={sharedSummary}
-        checkoutCommand={checkoutCommand}
-        onCheckoutError={reportCheckoutCommandError}
         number={reference.number}
         tabs={visibleTabs}
         activeTab={tab}
@@ -1978,6 +1955,13 @@ export function PullRequestDetailPanel({
                 pendingAction={pendingAction}
                 perform={perform}
                 openOnHostText={openOnHostText}
+                checkoutCommand={pullRequestCheckoutCommand(
+                  detail.provider,
+                  detail.number,
+                  detail.headBranch,
+                  detail.headRepositoryNameWithOwner,
+                  repositoryUrl,
+                )}
                 copyReference={copyReference}
               />
             </>
@@ -2023,18 +2007,13 @@ export function PullRequestDetailPanel({
             {detail ? (
               <div className="col-span-2 min-w-0 px-4 pb-2 pt-1">
                 <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-                  <span className="flex min-w-0 shrink items-center gap-1.5 overflow-hidden text-xs text-muted-foreground">
-                    <PullRequestActorLabel
-                      actor={detail.author}
-                      profileUrl={authorProfileUrl}
-                      threadRef={threadRef}
-                      variant="avatar"
-                      className="shrink-0"
-                    />
-                    <span className="shrink-0">
-                      <RelativeTime timestamp={detail.updatedAt} />
-                    </span>
-                  </span>
+                  <PullRequestActorLabel
+                    actor={detail.author}
+                    profileUrl={authorProfileUrl}
+                    threadRef={threadRef}
+                    variant="avatar"
+                    className="shrink-0"
+                  />
                   <span aria-hidden className="h-3 w-px shrink-0 bg-border/70" />
                   <span className="flex min-w-0 flex-1 items-center gap-1.5 font-mono text-2xs text-muted-foreground/65">
                     <PullRequestBaseBranch
@@ -2127,48 +2106,6 @@ export function PullRequestDetailPanel({
                     profileUrl={authorProfileUrl}
                     threadRef={threadRef}
                   />
-                }
-                updated={
-                  <span>
-                    <T context="followed by a relative time such as 5m ago or just now">
-                      updated{" "}
-                      <Var>
-                        <RelativeTime timestamp={detail.updatedAt} />
-                      </Var>
-                    </T>
-                  </span>
-                }
-                checkout={
-                  checkoutCommand ? (
-                    <PullRequestCopyableCode
-                      key={checkoutCommand}
-                      value={checkoutCommand}
-                      target={{
-                        target: `${terminology.singular} checkout command`,
-                        unavailableMessage: msg`Clipboard API is unavailable while copying ${select(
-                          { term: changeRequestTermKind(terminology) },
-                          {
-                            mr: "merge request",
-                            cr: "change request",
-                            other: "pull request",
-                          },
-                        )} checkout command.`,
-                        failureMessage: msg`Failed to copy ${select(
-                          { term: changeRequestTermKind(terminology) },
-                          {
-                            mr: "merge request",
-                            cr: "change request",
-                            other: "pull request",
-                          },
-                        )} checkout command to the clipboard.`,
-                      }}
-                      copyLabel={gt`Copy checkout command`}
-                      copiedLabel={gt`Checkout command copied`}
-                      className="ml-auto font-mono"
-                      tooltipSide="bottom"
-                      onError={reportCheckoutCommandError}
-                    />
-                  ) : null
                 }
                 base={
                   <PullRequestBaseBranch
@@ -2460,13 +2397,8 @@ export function PullRequestDetailPanel({
                   reference={reference}
                   detail={detail}
                   observedAt={observedAt}
-                  checksStale={checksStale}
-                  pendingFinding={handoff}
-                  fixCheckLabel={handoffLabels.fixCheck}
-                  {...(canFixFindings ? { onFixFinding: startFixFindingStable } : {})}
                   onShowUnresolved={showUnresolved}
                   onRefresh={refreshDetail}
-                  onRefreshChecks={refreshFromHostStable}
                 />
               </div>
             ) : null}

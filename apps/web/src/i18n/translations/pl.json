@@ -15391,32 +15391,6 @@
     ["repository"],
     ". Gałęzie lokalne i worktree nie są zmieniane."
   ],
-  "3ae42022232d13ad": [
-    "Clipboard API jest niedostępne podczas kopiowania polecenia checkoutu ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "."
-  ],
-  "ba39a0152a285150": [
-    "Nie udało się skopiować polecenia checkoutu ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " do schowka."
-  ],
   "becf3e34a74397c7": "Nie udało się sprawdzić przynależności do stacka",
   "6b9d2b7e175ebfa0": "Sprawdzanie przynależności do stacka…",
   "d3e7281c3d7f33f1": "Automatyczne scalanie",
@@ -15445,7 +15419,6 @@
     ]
   ],
   "b480c8093f9b7b71": "Skopiuj polecenie checkoutu",
-  "3acbd8f94b6b0560": "Skopiowano polecenie checkoutu",
   "3f045546196dfa10": [
     "Skopiuj gałąź ",
     [
@@ -15536,14 +15509,6 @@
     ", albo to konto go nie widzi."
   ],
   "6d2ebc126fb570a9": "Ponów wyszukiwanie stacka",
-  "9c81bb6cea0a08fa": [
-    "zaktualizowano",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "ed94b223bff0eb75": "Szczegóły techniczne",
   "9e3dc1ceb802ad3d": "Wczytywanie pull requestów",
   "48cc5f346d634d9b": [

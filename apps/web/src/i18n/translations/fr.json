@@ -14294,32 +14294,6 @@
     ["repository"],
     ". Les branches locales et les worktrees ne sont pas modifiés."
   ],
-  "3ae42022232d13ad": [
-    "L’API Presse-papiers n’est pas disponible pour copier la commande d’extraction de la ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "demande de modification",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "."
-  ],
-  "ba39a0152a285150": [
-    "Impossible de copier la commande d’extraction de la ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "demande de modification",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " dans le presse-papiers."
-  ],
   "becf3e34a74397c7": "Impossible de vérifier l’appartenance à la pile",
   "6b9d2b7e175ebfa0": "Vérification de l’appartenance à la pile…",
   "d3e7281c3d7f33f1": "Fusion automatique",
@@ -14346,7 +14320,6 @@
     ]
   ],
   "b480c8093f9b7b71": "Copier la commande de checkout",
-  "3acbd8f94b6b0560": "Commande de checkout copiée",
   "3f045546196dfa10": [
     "Copier la branche de la ",
     [
@@ -14431,14 +14404,6 @@
     ", ou ce compte ne peut pas la voir."
   ],
   "6d2ebc126fb570a9": "Relancer la recherche de la pile",
-  "9c81bb6cea0a08fa": [
-    "mis à jour",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "ed94b223bff0eb75": "Détails techniques",
   "9e3dc1ceb802ad3d": "Chargement des pull requests",
   "48cc5f346d634d9b": [

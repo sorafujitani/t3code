@@ -14323,28 +14323,6 @@
     ["repository"],
     " gelöscht. Lokale Branches und Worktrees bleiben unverändert."
   ],
-  "3ae42022232d13ad": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Die Zwischenablage-API ist beim Kopieren des Änderungsanfrage-Checkout-Befehls nicht verfügbar.",
-        "mr": "Die Zwischenablage-API ist beim Kopieren des Merge-Request-Checkout-Befehls nicht verfügbar.",
-        "other": "Die Zwischenablage-API ist beim Kopieren des Pull-Request-Checkout-Befehls nicht verfügbar."
-      }
-    ]
-  ],
-  "ba39a0152a285150": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Der Änderungsanfrage-Checkout-Befehl konnte nicht in die Zwischenablage kopiert werden.",
-        "mr": "Der Merge-Request-Checkout-Befehl konnte nicht in die Zwischenablage kopiert werden.",
-        "other": "Der Pull-Request-Checkout-Befehl konnte nicht in die Zwischenablage kopiert werden."
-      }
-    ]
-  ],
   "becf3e34a74397c7": "Zugehörigkeit zum Stack konnte nicht geprüft werden",
   "6b9d2b7e175ebfa0": "Zugehörigkeit zum Stack wird geprüft…",
   "d3e7281c3d7f33f1": "Auto-Merge",
@@ -14370,7 +14348,6 @@
     ]
   ],
   "b480c8093f9b7b71": "Checkout-Befehl kopieren",
-  "3acbd8f94b6b0560": "Checkout-Befehl kopiert",
   "3f045546196dfa10": [
     [
       "term",
@@ -14449,14 +14426,6 @@
     ]
   ],
   "6d2ebc126fb570a9": "Stack-Abfrage wiederholen",
-  "9c81bb6cea0a08fa": [
-    "aktualisiert",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "ed94b223bff0eb75": "Technische Details",
   "9e3dc1ceb802ad3d": "Pull Requests werden geladen",
   "48cc5f346d634d9b": [

@@ -447,19 +447,14 @@ const openSections = new LRUCache<boolean>(256, 64 * 1024);
 
 export function PullRequestSection({
   title,
-  name,
   openKey,
-  defaultOpen = true,
   keepMounted = false,
   revealCount = 0,
   actions,
   children,
 }: {
   title: string;
-  /** Stable key for links that reveal this section, since the title is translated. */
-  name?: string;
   openKey?: string;
-  defaultOpen?: boolean;
   keepMounted?: boolean;
   /** Reopens the section each time a link reveals it. */
   revealCount?: number;
@@ -468,7 +463,7 @@ export function PullRequestSection({
 }) {
   // A reveal opens at once: the opening animation would move what was just scrolled to.
   const [open, setOpen] = useState<boolean | "revealed">(() =>
-    openKey === undefined ? defaultOpen : (openSections.get(openKey) ?? defaultOpen),
+    openKey === undefined ? true : (openSections.get(openKey) ?? true),
   );
   const [seenRevealCount, setSeenRevealCount] = useState(0);
   if (revealCount !== seenRevealCount) {
@@ -503,7 +498,7 @@ export function PullRequestSection({
       open={open !== false}
       onOpenChange={setOpenWithScrollAnchor}
       render={<section aria-label={title} />}
-      data-pull-request-summary-section={name ?? ""}
+      data-pull-request-summary-section=""
     >
       <div
         ref={headingRef}
@@ -751,8 +746,6 @@ interface ConversationTabProps {
   threadRef: ScopedThreadRef | null;
   reference: PullRequestRef;
   detail: PullRequestDetailView;
-  pendingFinding?: string | null;
-  onFixFinding?: (finding: PullRequestFinding) => void;
   onRefresh: () => void;
 }
 
@@ -767,12 +760,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
   requestedReviewers,
   observedAt,
   onShowUnresolved,
-  checksStale = false,
-  pendingFinding,
-  fixCheckLabel: requestedFixCheckLabel,
-  onFixFinding,
   onRefresh,
-  onRefreshChecks = onRefresh,
 }: ConversationTabProps & {
   /** A clicked link to scroll to, until onRevealSettled reports it shown. */
   revealUrl?: string | undefined;
@@ -781,10 +769,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
   requestedReviewers?: PullRequestDetailView["reviewers"] | undefined;
   /** When the detail was last read; the detail itself keeps its older stamp across refreshes. */
   observedAt: number | undefined;
-  checksStale?: boolean;
-  fixCheckLabel?: string;
   onShowUnresolved: () => void;
-  onRefreshChecks?: () => void;
 }) {
   const gt = useGT();
   const resolve = useMessages();
@@ -1120,24 +1105,6 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
           )}
         </div>
       </PullRequestSection>
-
-      <PullRequestSection
-        key={`checks:${detail.url}`}
-        openKey={`${viewKey}:checks`}
-        title={gt({ context: "CI checks section" })`Checks`}
-        name="checks"
-        defaultOpen={false}
-      >
-        <PullRequestChecks
-          threadRef={threadRef}
-          checks={detail.checks}
-          checksStale={checksStale}
-          pendingFinding={pendingFinding}
-          fixCheckLabel={requestedFixCheckLabel}
-          onFixFinding={onFixFinding}
-          onRefreshChecks={onRefreshChecks}
-        />
-      </PullRequestSection>
     </div>
   );
 });
@@ -1160,6 +1127,8 @@ export const PullRequestCommentsTab = memo(function PullRequestCommentsTab({
 }: ConversationTabProps & {
   activityPending: boolean;
   activityError: string | null;
+  pendingFinding?: string | null;
+  onFixFinding?: (finding: PullRequestFinding) => void;
   fixFindingLabel?: string;
   onAddToChat?: (subject: PullRequestChatSubject) => void;
   unresolvedOnly: boolean;

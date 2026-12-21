@@ -9,7 +9,7 @@ import {
   UserPlusIcon,
   UsersIcon,
 } from "lucide-react";
-import { msg, T, useGT, useMessages, Var, select, plural, part } from "gt-react";
+import { msg, T, useGT, useMessages, select, plural, part } from "gt-react";
 import type { ReactNode } from "react";
 import {
   sourceControlClients,
@@ -18,7 +18,6 @@ import {
 
 import { useOpenLink } from "~/browser/useOpenLink";
 import { cn } from "~/lib/utils";
-import { RelativeTime } from "~/components/RelativeTime";
 
 import { Button, InlineButton } from "../ui/button";
 import { MiddleTruncate } from "../ui/middle-truncate";
@@ -88,25 +87,21 @@ export function PullRequestDetailGhost({
   seed: entry,
   summary,
   actions,
-  checkoutCommand,
   tabs: requestedTabs,
   activeTab,
   number,
   onBack,
   onClose,
-  onCheckoutError,
   threadRef = null,
 }: {
   seed?: PullRequestListEntry | null;
   summary?: PullRequestSummary | null;
   actions?: ReactNode;
-  checkoutCommand?: string | null;
   tabs?: ReadonlyArray<{ value: string; label: string }>;
   activeTab?: string;
   number?: number;
   onBack?: (() => void) | undefined;
   onClose?: (() => void) | undefined;
-  onCheckoutError?: ((error: Error) => void) | undefined;
   threadRef?: ScopedThreadRef | null | undefined;
 }) {
   const gt = useGT();
@@ -135,7 +130,6 @@ export function PullRequestDetailGhost({
     seed?.checksState === "failing" || seed?.checksState === "pending"
       ? pullRequestChecksStatePresentation(seed.checksState, resolve)
       : null;
-  const checkout = checkoutCommand ?? null;
   const changedFiles = summary?.changedFiles ?? null;
   const selectedTab =
     tabs.find((item) => item.value === activeTab)?.value ?? tabs[0]?.value ?? "summary";
@@ -256,52 +250,6 @@ export function PullRequestDetailGhost({
                     <GhostBar className="h-3 w-14" />
                   </span>
                 )
-              }
-              updated={
-                seed ? (
-                  <span>
-                    <T context="followed by a relative time such as 5m ago or just now">
-                      updated{" "}
-                      <Var>
-                        <RelativeTime timestamp={seed.updatedAt} />
-                      </Var>
-                    </T>
-                  </span>
-                ) : (
-                  <GhostBar className="h-3 w-16" />
-                )
-              }
-              checkout={
-                checkout ? (
-                  <PullRequestCopyableCode
-                    key={checkout}
-                    value={checkout}
-                    target={{
-                      target: `${terminology.singular} checkout command`,
-                      unavailableMessage: msg`Clipboard API is unavailable while copying ${select(
-                        { term: changeRequestTermKind(terminology) },
-                        {
-                          mr: "merge request",
-                          cr: "change request",
-                          other: "pull request",
-                        },
-                      )} checkout command.`,
-                      failureMessage: msg`Failed to copy ${select(
-                        { term: changeRequestTermKind(terminology) },
-                        {
-                          mr: "merge request",
-                          cr: "change request",
-                          other: "pull request",
-                        },
-                      )} checkout command to the clipboard.`,
-                    }}
-                    copyLabel={gt`Copy checkout command`}
-                    copiedLabel={gt`Checkout command copied`}
-                    className="ml-auto font-mono"
-                    tooltipSide="bottom"
-                    {...(onCheckoutError ? { onError: onCheckoutError } : {})}
-                  />
-                ) : null
               }
               base={
                 <span className="inline-flex min-w-0 max-w-[40%] shrink-0 items-center gap-1">
