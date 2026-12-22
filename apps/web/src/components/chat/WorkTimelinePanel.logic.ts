@@ -6,8 +6,8 @@ import {
 import { resolveWorkEntryToolPresentation } from "@t3tools/client-runtime/work-log/presentation";
 import { collectToolFilePaths } from "@t3tools/shared/toolActivity";
 import { formatSearchToolLabel } from "@t3tools/shared/toolActivityCopy";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { mSource, msg } from "gt-react";
+import { type MessageResolver } from "~/i18n/messages";
 import type { OrchestrationV2ProjectedTurnItem, OrchestrationV2TurnItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
@@ -91,7 +91,7 @@ const GENERIC_FILE_TITLE =
   /^(?:changed|updated|edited|modified)(?:\s+\d+)?\s+(?:a\s+)?files?$|^file changes?$/iu;
 export function projectThreadTimeline(
   items: ReadonlyArray<ThreadTimelineItem>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): WorkTimelineSnapshot {
   // Inherited rows are context from the parent thread. They stay out of the task tree.
   const ownItems = items.filter((item) => item.visibility !== "inherited");
