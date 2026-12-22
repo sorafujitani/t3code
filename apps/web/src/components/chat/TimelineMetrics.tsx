@@ -1,6 +1,6 @@
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { useNowSecond } from "~/hooks/useNowSecond";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import { AuthDiagnosticsReadScope, type ScopedThreadRef } from "@t3tools/contracts";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { useGT, useMessages } from "gt-react";
 import { useState } from "react";
@@ -17,11 +17,22 @@ import { cn } from "~/lib/utils";
 import { useQuietThreadProjection, useThreadHistory } from "~/state/entities";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { timelineMetrics } from "./TimelineMetrics.logic";
+import { useEnvironmentQuery } from "~/state/query";
+import { serverEnvironment } from "~/state/server";
+import { useEnvironmentScope } from "~/state/session";
+import { timelineCost, timelineMetrics } from "./TimelineMetrics.logic";
 
-function Meter({ share, color }: { share: number; color: string }) {
+function Meter({
+  share,
+  color,
+  track = "bg-muted",
+}: {
+  share: number;
+  color: string;
+  track?: string;
+}) {
   return (
-    <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-muted">
+    <div aria-hidden className={cn("h-1.5 overflow-hidden rounded-full", track)}>
       <div className={cn("h-full rounded-full", color)} style={{ width: `${share * 100}%` }} />
     </div>
   );
@@ -168,7 +179,15 @@ export default function TimelineMetrics({ threadRef }: { threadRef: ScopedThread
                 </div>
               </div>
               {rate !== null && <Meter share={rate} color="bg-success" />}
-              <p className="text-muted-foreground">{gt`Each detected check must pass on its last run. Unverified turns are excluded.`}</p>
+              <p className="text-muted-foreground">
+                {rate !== null
+                  ? gt`Each detected check must pass on its last run. Unverified turns are excluded.`
+                  : data.checks.length === 0
+                    ? gt`No checks detected in the loaded work.`
+                    : data.live
+                      ? gt`Pass rate updates when the turn ends.`
+                      : gt`No turn has a complete set of check results.`}
+              </p>
               {data.checks.length > 0 && (
                 <details>
                   <summary className="cursor-pointer font-medium">
@@ -208,7 +227,6 @@ export default function TimelineMetrics({ threadRef }: { threadRef: ScopedThread
                   <strong className="ml-1 text-sm">{percent(tokens.hit)}</strong>
                 </span>
               </div>
-              {tokens.hit !== null && <Meter share={tokens.hit} color="bg-sky-500" />}
               <dl className="space-y-1.5">
                 <Value label={gt`Input including cache`} value={number(tokens.input)} />
                 <div className="space-y-1.5 border-l pl-3">
@@ -225,6 +243,7 @@ export default function TimelineMetrics({ threadRef }: { threadRef: ScopedThread
                     />
                   )}
               </dl>
+              <TokenCost threadRef={threadRef} tokens={tokens} />
               {tokens.partial && (
                 <p className="text-muted-foreground">{gt`Usage is incomplete. Only reported values are shown.`}</p>
               )}
@@ -243,6 +262,53 @@ export default function TimelineMetrics({ threadRef }: { threadRef: ScopedThread
 
 type Metrics = ReturnType<typeof timelineMetrics>;
 
+function TokenCost({
+  threadRef,
+  tokens,
+}: {
+  threadRef: ScopedThreadRef;
+  tokens: Metrics["tokens"];
+}) {
+  const gt = useGT();
+  const locale = useFormattingLocale();
+  const { environmentId } = threadRef;
+  const canRead = useEnvironmentScope(environmentId, AuthDiagnosticsReadScope);
+  const { models } = tokens;
+  const { data: rates } = useEnvironmentQuery(
+    canRead && models.length && models.length <= 128
+      ? serverEnvironment.usageModelRates({ environmentId, input: { models } })
+      : null,
+  );
+  const cost = rates && timelineCost(tokens, rates);
+  const missing = rates && models.find((model) => !rates.some((rate) => rate.model === model));
+  const total = (tokens.input ?? 0) + (tokens.output ?? 0);
+  return (
+    <>
+      <dl className="space-y-1.5">
+        <Value
+          label={gt`Estimated cost (base rates)`}
+          value={
+            cost === null
+              ? "–"
+              : cost.toLocaleString(locale, {
+                  style: "currency",
+                  currency: "USD",
+                  maximumFractionDigits: 4,
+                })
+          }
+        />
+        <Value
+          label={gt`Tokens per USD`}
+          value={cost && cost > 0 ? Math.round(total / cost).toLocaleString(locale) : "–"}
+        />
+      </dl>
+      {missing && (
+        <p className="break-words text-muted-foreground">{gt`Set a price for ${{ model: missing }} in Usage → Custom model prices.`}</p>
+      )}
+    </>
+  );
+}
+
 function LiveTiming({ data, threadRef }: { data: Metrics; threadRef: ScopedThreadRef }) {
   const now = toServerClock(threadRef.environmentId, useNowSecond());
   return <Timing data={data} now={now} />;
@@ -251,6 +317,7 @@ function LiveTiming({ data, threadRef }: { data: Metrics; threadRef: ScopedThrea
 function Timing({ data, now }: { data: Metrics; now: number }) {
   const gt = useGT();
   const resolve = useMessages();
+  const locale = useFormattingLocale();
   let total = data.duration;
   let toolTime = data.toolMs;
   for (const clock of data.clocks) {
@@ -258,25 +325,40 @@ function Timing({ data, now }: { data: Metrics; now: number }) {
     total += delta;
     if (clock.toolRunning) toolTime += delta;
   }
+  const waits = total - toolTime;
+  const speed =
+    data.timed === data.turns && waits > 0 && data.tokens.hasOutputs && data.tokens.output !== null
+      ? (data.tokens.output * 1000) / waits
+      : null;
   const duration = (ms: number | null) =>
     ms === null ? "–" : ms === 0 ? gt`${{ ms: 0 }}ms` : formatDuration(ms, resolve);
+  const portion = (ms: number) =>
+    total > 0
+      ? `${(ms / total).toLocaleString(locale, { style: "percent", maximumFractionDigits: 1 })} · ${duration(ms)}`
+      : duration(data.timed ? ms : null);
   return (
     <section className="space-y-2 py-3">
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="font-medium">{gt`Elapsed time`}</h3>
         <strong className="text-sm">{duration(data.timed ? total : null)}</strong>
       </div>
-      {total > 0 && <Meter share={toolTime / total} color="bg-violet-500" />}
-      <dl className="space-y-1.5">
-        <Value
+      {total > 0 && (
+        <Meter
+          share={toolTime / total}
           color="bg-violet-500"
-          label={gt`Tool execution`}
-          value={duration(data.timed ? toolTime : null)}
+          track="bg-zinc-400 dark:bg-zinc-500"
+        />
+      )}
+      <dl className="space-y-1.5">
+        <Value color="bg-violet-500" label={gt`Tool execution`} value={portion(toolTime)} />
+        <Value
+          color="bg-zinc-400 dark:bg-zinc-500"
+          label={gt`Model and other waits`}
+          value={portion(waits)}
         />
         <Value
-          color="bg-muted"
-          label={gt`Model and other waits`}
-          value={duration(data.timed ? total - toolTime : null)}
+          label={gt`Output tokens/s (excl. tools)`}
+          value={speed === null ? "–" : speed.toLocaleString(locale, { maximumFractionDigits: 1 })}
         />
         {data.tokens.apiMs !== null && (
           <Value label={gt`Reported model API time`} value={duration(data.tokens.apiMs)} />

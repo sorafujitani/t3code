@@ -1,6 +1,8 @@
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
+import { projectionOf, threadWithHistory } from "../../../test/fakeEnvironment";
+import { timelineMetrics } from "./TimelineMetrics.logic";
 import { projectThreadTimeline, type ThreadTimelineItem } from "./WorkTimelinePanel.logic";
 
 const at = (iso: string) => DateTime.makeUnsafe(iso);
@@ -61,10 +63,10 @@ describe("projectThreadTimeline", () => {
       }),
     ]);
 
-    expect(snapshot.nodes.map((node) => [node.title, node.statusLabel])).toEqual([
-      ["Read the thread", "Completed"],
-      ["Update the panel", "In progress"],
-      ["Leave the skill alone", "Pending"],
+    expect(snapshot.nodes.map((node) => [node.title, node.note, node.statusLabel])).toEqual([
+      ["Review details", "Read the thread", "Completed"],
+      ["Make changes", "Update the panel", "In progress"],
+      ["Leave the skill alone", "", "Pending"],
     ]);
   });
 
@@ -102,7 +104,7 @@ describe("projectThreadTimeline", () => {
         .map((node) => [node.title, node.statusLabel, node.note]),
     ).toEqual([
       ["Linted files", "Failed", "vp lint"],
-      ["Update the panel", "In progress", "WorkTimelinePanel.tsx"],
+      ["Edited WorkTimelinePanel.tsx", "In progress", ""],
       ["Ran tests", "Completed", "vp test"],
     ]);
     expect(snapshot.nodes.some((node) => node.divider)).toBe(false);
@@ -233,7 +235,7 @@ describe("projectThreadTimeline", () => {
     expect(snapshot.nodes.map((node) => [node.title, node.note])).toEqual([
       ["Searched files for workTimeline", ""],
       ["Read threadWorkTimeline.ts", ""],
-      ["Install task tree label update", "cd project && vp run app-sync && echo EXIT:$?"],
+      ["Installed the app", "cd project && vp run app-sync && echo EXIT:$?"],
     ]);
   });
 
@@ -335,9 +337,9 @@ describe("projectThreadTimeline", () => {
 
     expect(snapshot.nodes.map((node) => [node.title, node.note, node.concurrent ?? null])).toEqual([
       ["Run tests", "", null],
-      ["Format files", "vp fmt src", "first"],
+      ["Formatted files", "vp fmt src", "first"],
       ["Edited panel.tsx", "", "mid"],
-      ["Lint files", "vp lint src", "last"],
+      ["Linted files", "vp lint src", "last"],
     ]);
   });
 
@@ -397,4 +399,41 @@ describe("projectThreadTimeline", () => {
       "Edited Header.tsx",
     ]);
   });
+});
+
+it("scores retries once per turn and does not count a log reader as a passing check", () => {
+  const projection = projectionOf(threadWithHistory("checks", 3));
+  const check = (index: number, input: string, result?: "passed" | "failed" | "empty") => {
+    const row = projection.visibleTurnItems[index]!;
+    if (row.item.type !== "user_message" && row.item.type !== "assistant_message") {
+      throw new Error("Expected a message fixture");
+    }
+    return {
+      ...row,
+      item: {
+        ...row.item,
+        type: "command_execution" as const,
+        status: "completed" as const,
+        input,
+        exitCode: 0,
+        ...(result ? { verificationResult: result } : {}),
+      },
+    };
+  };
+  const metrics = timelineMetrics(
+    {
+      ...projection,
+      visibleTurnItems: [
+        check(0, "cd apps/web; cd ../..; vp test -t 'foo|bar' > a; tail a", "failed"),
+        check(1, "vp test -t 'foo|bar' > b; tail b", "passed"),
+        check(2, "vp run scenarios > c 2>&1; tail c", "failed"),
+        check(3, "vp test > missing; tail missing", "empty"),
+        check(4, "npm test | tee log"),
+        check(5, "echo 'vp test run'"),
+      ],
+    },
+    "",
+  );
+  expect(metrics.checks.map((check) => check.passed)).toEqual([true, false, null]);
+  expect(metrics).toMatchObject({ turns: 3, scored: 2, passed: 1 });
 });

@@ -524,7 +524,7 @@ function quotedExpansionEnd(text: string, start: number, quote: ShellQuote | nul
   return text.length;
 }
 
-function tokenizeShellCommand(
+export function tokenizeShellCommand(
   command: string,
   redirections?: Map<number, boolean>,
   tokenEnds?: number[],
@@ -883,7 +883,7 @@ function commandAfterHeredocs(
   return cursor === null ? null : command.slice(cursor).trim() || null;
 }
 
-function splitFirstShellCommand(command: string): ShellCommandSplit {
+export function splitFirstShellCommand(command: string): ShellCommandSplit {
   let quote: ShellQuote | null = null;
   let powerShellHereStringQuote: '"' | "'" | null = null;
   let escaping = false;

@@ -1,9 +1,14 @@
 import type { ThreadStructure, ThreadStructureTurnItem } from "@t3tools/client-runtime/state/shell";
-import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
+import { verificationSummary } from "@t3tools/shared/toolOutput";
+import {
+  commandDisplayText,
+  splitFirstShellCommand,
+} from "@t3tools/client-runtime/work-log/command-label";
 import {
   isOrchestrationV2WorkActive,
   type OrchestrationV2Run,
   type TurnTokenUsage,
+  type UsageModelRate,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
@@ -15,21 +20,44 @@ const TOOL_TYPES = new Set([
   "dynamic_tool",
 ]);
 const CHECK =
-  /^(?:(?:vp|npm|pnpm|yarn|bun|deno|cargo|go|dotnet|make|uv|poetry|npx)(?:\s+(?:run|exec|--filter\s+\S+|-F\s+\S+))*\s+)?(?:vitest|jest|pytest|playwright\s+test|unittest|rspec|phpunit|tsc|eslint|ruff\s+check|lint|typecheck|verify|check|test)(?:[:.-][\w.-]+)?(?:\s|$)/u;
+  /^(?:(?:vp|npm|pnpm|yarn|bun|deno|cargo|go|dotnet|make|uv|poetry|npx)(?:\s+(?:run|exec|--filter\s+\S+|-F\s+\S+))*\s+)?(?:node\s+--test|vitest|jest|pytest|scenarios|playwright\s+test|unittest|rspec|phpunit|tsc|eslint|ruff\s+check|lint|typecheck|verify|validate|check|test)(?:[:.-][\w.-]+)?(?:\s|$)/u;
 const SCRIPT =
   /^(?:(?:python3?|node|bash|sh|bun)\s+)?(?:[\w./-]+\/)?(?:test|check|verify|validate|run-tests)(?:[-_.][\w.-]+)?\.(?:sh|py|[cm]?[jt]s)(?:\s|$)/u;
 
 function verificationCommand(raw: string) {
-  const command = commandDisplayText(raw).trim();
-  // A pipeline or a later shell statement can mask the check's exit code.
-  if (/[;|\n]/u.test(command)) return null;
-  const last = command.split("&&").at(-1)?.trim() ?? "";
-  const program = last.replace(
-    /^(?:\w+=\S+\s+)*(?:python3?\s+-m\s+|\.\/node_modules\/\.bin\/)?/u,
-    "",
-  );
-  if (/^(?:test|check)(?:\s|$)/u.test(program)) return null;
-  return CHECK.test(program) || SCRIPT.test(program) ? command : null;
+  let rest: string | null = commandDisplayText(raw).trim();
+  const checks: string[] = [];
+  const cwd: string[] = [];
+  let masked = false;
+  for (let i = 0; rest && i < 64; i++) {
+    const part = splitFirstShellCommand(rest);
+    rest = part.remainingCommand;
+    const command = part.firstCommand.trim();
+    const directory = /^cd\s+(.+)$/u.exec(command)?.[1];
+    if (directory) {
+      if (directory.startsWith("/")) cwd.length = 0;
+      for (const part of directory.split("/")) {
+        if (part === ".") continue;
+        if (part === ".." && cwd.length && cwd.at(-1) !== "..") cwd.pop();
+        else cwd.push(part);
+      }
+      continue;
+    }
+    const program = command.replace(
+      /^(?:\w+=\S+\s+)*(?:python3?\s+-m\s+|\.\/node_modules\/\.bin\/)?/u,
+      "",
+    );
+    if (
+      !/^(?:test|check)(?:\s|$)/u.test(program) &&
+      (CHECK.test(program) || SCRIPT.test(program))
+    ) {
+      const prefix = cwd.length ? `cd ${cwd.join("/")} && ` : "";
+      checks.push(prefix + command.replace(/\s+(?:\d*>>?|&>)\s*.*$/u, ""));
+    }
+    if (checks.length && rest && part.separator !== "&&") masked = true;
+  }
+  if (!checks.length || rest) return null;
+  return { command: checks.join(" && "), masked, multiple: checks.length > 1 };
 }
 
 type Check = { command: string; passed: boolean | null };
@@ -61,15 +89,21 @@ function measureRun(run: OrchestrationV2Run, items: ThreadStructureTurnItem[]) {
     if (!TOOL_TYPES.has(item.type) || item.toolNonExecutionKind) continue;
     tools++;
     if (item.type === "command_execution") {
-      const command = verificationCommand(item.input);
-      if (command) {
-        const passed =
-          item.status === "failed"
-            ? false
-            : item.status === "completed"
-              ? !item.outputIndicatesFailure && (item.exitCode === undefined || item.exitCode === 0)
-              : null;
-        checks.set(command, { command, passed });
+      const check = verificationCommand(item.input);
+      if (check) {
+        const summary = item.verificationResult ?? verificationSummary(item.output);
+        let passed: boolean | null = null;
+        if (item.status === "completed" || item.status === "failed") {
+          if (check.masked) {
+            if (summary === "failed") passed = false;
+            else if (summary === "passed" && !check.multiple) passed = true;
+          } else if (item.status === "failed" || item.outputIndicatesFailure) passed = false;
+          else if (item.exitCode !== undefined) passed = item.exitCode === 0;
+          else if (summary && summary !== "empty") passed = summary === "passed";
+        }
+        if (summary !== "empty" || (!check.masked && passed === false)) {
+          checks.set(check.command, { command: check.command, passed });
+        }
       }
     }
     if (!item.startedAt || start === null) {
@@ -100,7 +134,8 @@ function measureRun(run: OrchestrationV2Run, items: ThreadStructureTurnItem[]) {
     !anchor &&
     (run.status === "completed" || run.status === "failed") &&
     final.length > 0 &&
-    final.every((check) => check.passed !== null);
+    (final.some((check) => check.passed === false) ||
+      final.every((check) => check.passed !== null));
   return {
     run,
     live,
@@ -177,17 +212,46 @@ export function timelineMetrics(projection: ThreadStructure, selection: string) 
   const attempts = new Map(projection.attempts.map((attempt) => [attempt.id, attempt.runId]));
   for (const run of runs) if (run.activeAttemptId) attempts.set(run.activeAttemptId, run.id);
   const samples = new Map<string, number>();
-  const byRun = new Map<string, (TurnTokenUsage | undefined)[]>();
+  const byRun = new Map<
+    string,
+    { model: string | undefined; usage: TurnTokenUsage | undefined }[]
+  >();
   for (const turn of projection.providerTurns) {
     const id = turn.runAttemptId && attempts.get(turn.runAttemptId);
     if (!id || turn.turnTokenUsage?.localCommand) continue;
     if (turn.tokenUsage?.inputTokens !== undefined) samples.set(id, turn.tokenUsage.inputTokens);
+    const entry = { model: turn.model, usage: turn.turnTokenUsage };
     const values = byRun.get(id);
-    if (values) values.push(turn.turnTokenUsage);
-    else byRun.set(id, [turn.turnTokenUsage]);
+    if (values) values.push(entry);
+    else byRun.set(id, [entry]);
   }
-  const usage = group.flatMap((run) => byRun.get(run.id) ?? [undefined]);
+  const entries = group.flatMap((run) =>
+    (byRun.get(run.id) ?? [{ model: undefined, usage: undefined }]).map(({ model, usage }) => ({
+      model:
+        (usage?.models?.length ?? 0) > 1
+          ? undefined
+          : (usage?.models?.[0] ?? model ?? run.modelSelection.model),
+      usage,
+    })),
+  );
+  const usage = entries.map((entry) => entry.usage);
   const tokens = {
+    entries,
+    models: [
+      ...new Set(
+        entries.flatMap(({ model, usage }) =>
+          model &&
+          model.length <= 512 &&
+          usage?.inputTokens !== undefined &&
+          usage.outputTokens !== undefined
+            ? [model]
+            : [],
+        ),
+      ),
+    ].sort(),
+    hasOutputs: usage.every(
+      (u) => u?.outputTokens !== undefined && u.usageStatus !== "unavailable",
+    ),
     ...tokenMetrics(usage),
     first: usage[0]?.firstInputTokens ?? samples.get(group[0]?.id ?? ""),
     last: usage.at(-1)?.lastInputTokens ?? samples.get(group.at(-1)?.id ?? ""),
@@ -217,4 +281,32 @@ export function timelineMetrics(projection: ThreadStructure, selection: string) 
     duration: timed.reduce((n, t) => n + t.total, 0),
     toolMs: timed.reduce((n, t) => n + t.tools, 0),
   };
+}
+
+export function timelineCost(
+  tokens: ReturnType<typeof timelineMetrics>["tokens"],
+  rates: readonly UsageModelRate[],
+) {
+  const prices = new Map(rates.map((rate) => [rate.model, rate]));
+  let cost = 0;
+  for (const { model, usage } of tokens.entries) {
+    const price = model && prices.get(model);
+    if (
+      !price ||
+      usage?.usageStatus === "unavailable" ||
+      usage?.inputTokens === undefined ||
+      usage.outputTokens === undefined
+    )
+      return null;
+    const read = usage.cachedInputTokens ?? 0;
+    const write = usage.cacheCreationTokens ?? 0;
+    const input = usage.inputTokens - read - write;
+    if (input < 0) return null;
+    cost +=
+      input * price.inputCostPerToken +
+      read * price.cacheReadCostPerToken +
+      write * price.cacheCreationCostPerToken +
+      usage.outputTokens * price.outputCostPerToken;
+  }
+  return cost;
 }

@@ -1,4 +1,4 @@
-import { useGT, useMessages } from "gt-react";
+import { GTProvider, useGT, useLocale, useMessages } from "gt-react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import {
@@ -11,15 +11,15 @@ import {
 } from "lucide-react";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 
-import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 import { useThreadStatus, useThreadVisibleTurnItems } from "~/state/entities";
 
 import {
-  projectVisibleThreadTimeline,
+  projectThreadTimeline,
+  toThreadTimelineItem,
   type WorkTimelineNode,
   type WorkTimelineStatus,
-  type WorkTimelineSnapshot,
+  type ThreadTimelineItem,
 } from "./WorkTimelinePanel.logic";
 
 const TrajectoryPanel = lazy(() => import("./TrajectoryPanel"));
@@ -36,7 +36,6 @@ export function WorkTimelinePanel(props: {
   readonly visible: boolean;
 }) {
   const gt = useGT();
-  const resolve = useMessages();
   const items = useThreadVisibleTurnItems(props.visible ? props.threadRef : null);
   const detailStatus = useThreadStatus(props.visible ? props.threadRef : null);
   if (
@@ -45,15 +44,14 @@ export function WorkTimelinePanel(props: {
     (detailStatus === "empty" || detailStatus === "synchronizing")
   ) {
     return (
-      <WorkTimelineFrame workspaceRoot={props.workspaceRoot}>
+      <WorkTimelineFrame>
         <TimelineNotice title={gt`Loading timeline…`} />
       </WorkTimelineFrame>
     );
   }
   return (
     <WorkTimelineBody
-      workspaceRoot={props.workspaceRoot}
-      snapshot={projectVisibleThreadTimeline(items, resolve)}
+      items={items.map(({ item, visibility }) => toThreadTimelineItem(item, visibility))}
       context={
         props.visible && (
           <Suspense fallback={<TimelineNotice title={gt`Loading…`} />}>
@@ -80,115 +78,86 @@ export function WorkTimelinePanel(props: {
 }
 
 export function WorkTimelineBody(props: {
-  readonly workspaceRoot: string;
-  readonly snapshot: WorkTimelineSnapshot;
+  readonly items: readonly ThreadTimelineItem[];
   readonly trajectory?: ReactNode;
   readonly metrics?: ReactNode;
   readonly context?: ReactNode;
 }) {
+  const gt = useGT();
+  const locale = useLocale();
   const [tab, setTab] = useState<TimelineTab>("tasks");
+  const tabs = (
+    <div
+      className="flex shrink-0 flex-wrap gap-1 border-b px-2 py-1"
+      role="tablist"
+      aria-label={gt`Timeline sections`}
+    >
+      <TimelineTabButton selected={tab === "tasks"} onClick={() => setTab("tasks")}>
+        {gt`Task tree`}
+      </TimelineTabButton>
+      {props.trajectory && (
+        <TimelineTabButton selected={tab === "trajectory"} onClick={() => setTab("trajectory")}>
+          {gt`Trajectory`}
+        </TimelineTabButton>
+      )}
+      {props.metrics && (
+        <TimelineTabButton selected={tab === "metrics"} onClick={() => setTab("metrics")}>
+          {gt`Metrics`}
+        </TimelineTabButton>
+      )}
+      {props.context && (
+        <TimelineTabButton selected={tab === "context"} onClick={() => setTab("context")}>
+          {gt`Ctx`}
+        </TimelineTabButton>
+      )}
+    </div>
+  );
   return (
-    <WorkTimelineFrame workspaceRoot={props.workspaceRoot}>
-      <TimelineReady
-        trajectory={props.trajectory}
-        context={props.context}
-        metrics={props.metrics}
-        snapshot={props.snapshot}
-        tab={tab}
-        onTabChange={setTab}
-      />
+    <WorkTimelineFrame>
+      <GTProvider locale={tab === "tasks" ? "ja" : locale}>
+        <TimelineReady items={props.items} showTasks={tab === "tasks"} tabs={tabs} />
+      </GTProvider>
+      {tab === "context" && props.context}
+      {tab === "metrics" && props.metrics}
+      {tab === "trajectory" && props.trajectory}
     </WorkTimelineFrame>
   );
 }
 
-function WorkTimelineFrame(props: {
-  readonly workspaceRoot: string;
-  readonly children: ReactNode;
-}) {
+function WorkTimelineFrame(props: { readonly children: ReactNode }) {
   const gt = useGT();
   return (
     <section aria-label={gt`Timeline`} className="flex min-h-0 flex-1 flex-col">
-      <header className="shrink-0 border-b px-3 py-3">
-        <Tooltip>
-          <TooltipTrigger render={<h2 className="truncate text-sm font-medium text-foreground" />}>
-            {workspaceBasename(props.workspaceRoot)}
-          </TooltipTrigger>
-          <TooltipPopup>{props.workspaceRoot}</TooltipPopup>
-        </Tooltip>
-      </header>
       {props.children}
     </section>
   );
 }
 
 function TimelineReady(props: {
-  readonly snapshot: WorkTimelineSnapshot;
-  readonly trajectory?: ReactNode;
-  readonly metrics?: ReactNode;
-  readonly context?: ReactNode;
-  readonly tab: TimelineTab;
-  readonly onTabChange: (tab: TimelineTab) => void;
+  readonly items: readonly ThreadTimelineItem[];
+  readonly showTasks: boolean;
+  readonly tabs: ReactNode;
 }) {
   const gt = useGT();
-  const { snapshot } = props;
+  const resolve = useMessages();
+  const snapshot = projectThreadTimeline(props.items, resolve);
   const activity = activitySummary(snapshot.nodes, gt);
   return (
     <>
-      <div className="shrink-0 border-b px-3 py-3">
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="text-sm text-foreground">{activity ?? gt`This thread`}</p>
-          {activity ? <p className="text-xs text-muted-foreground">{gt`This thread`}</p> : null}
+      {(snapshot.updatedAt || activity) && (
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2 text-xs text-muted-foreground">
+          {snapshot.updatedAt && (
+            <span>{gt`Updated ${{ time: formatTimestamp(snapshot.updatedAt) }}`}</span>
+          )}
+          {activity && <span>{activity}</span>}
         </div>
-        {snapshot.updatedAt ? (
-          <p className="mt-1 text-xs text-muted-foreground">
-            {gt`Updated ${{ time: formatTimestamp(snapshot.updatedAt) }}`}
-          </p>
-        ) : null}
-      </div>
-      <div
-        className="flex shrink-0 flex-wrap gap-1 border-b px-2 py-1"
-        role="tablist"
-        aria-label={gt`Timeline sections`}
-      >
-        <TimelineTabButton
-          selected={props.tab === "tasks"}
-          onClick={() => props.onTabChange("tasks")}
+      )}
+      {props.tabs}
+      {props.showTasks && (
+        <div
+          lang="ja"
+          className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-3"
         >
-          {gt`Task tree`}
-        </TimelineTabButton>
-        {props.trajectory && (
-          <TimelineTabButton
-            selected={props.tab === "trajectory"}
-            onClick={() => props.onTabChange("trajectory")}
-          >
-            {gt`Trajectory`}
-          </TimelineTabButton>
-        )}
-        {props.metrics && (
-          <TimelineTabButton
-            selected={props.tab === "metrics"}
-            onClick={() => props.onTabChange("metrics")}
-          >
-            {gt`Metrics`}
-          </TimelineTabButton>
-        )}
-        {props.context && (
-          <TimelineTabButton
-            selected={props.tab === "context"}
-            onClick={() => props.onTabChange("context")}
-          >
-            {gt`Ctx`}
-          </TimelineTabButton>
-        )}
-      </div>
-      {props.tab === "context" ? (
-        props.context
-      ) : props.tab === "metrics" ? (
-        props.metrics
-      ) : props.tab === "trajectory" ? (
-        props.trajectory
-      ) : (
-        <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-3">
           <TaskTree nodes={snapshot.nodes} />
         </div>
       )}
@@ -200,7 +169,6 @@ function activitySummary(
   nodes: readonly WorkTimelineNode[],
   gt: ReturnType<typeof useGT>,
 ): string | null {
-  if (nodes.length === 0) return gt`No tasks yet.`;
   const counted = nodes.filter((node) => !node.compact && !node.divider);
   const running = counted.filter((node) => node.status === "in_progress").length;
   const stopped = counted.filter((node) => node.statusLabel === gt`Stopped`).length;
@@ -262,7 +230,7 @@ function TaskRow(props: {
         )}
         <span
           className={cn(
-            "min-w-0 flex-1 truncate",
+            "min-w-0 flex-1 break-words",
             node.compact ? "text-xs text-muted-foreground" : "text-sm text-foreground",
           )}
         >
@@ -287,7 +255,7 @@ function TaskRow(props: {
           {command}
         </p>
       ) : node.note ? (
-        <p className="mt-0.5 truncate text-xs text-muted-foreground">{node.note}</p>
+        <p className="mt-0.5 text-xs break-words text-muted-foreground">{node.note}</p>
       ) : null}
     </>
   );
@@ -454,12 +422,6 @@ function TimelineNotice(props: { readonly title: string; readonly detail?: strin
       ) : null}
     </div>
   );
-}
-
-function workspaceBasename(cwd: string): string {
-  const trimmed = cwd.trim().replace(/[/\\]+$/u, "");
-  const parts = trimmed.split(/[\\/]/u);
-  return parts.at(-1) || trimmed;
 }
 
 function formatTimestamp(value: string): string {

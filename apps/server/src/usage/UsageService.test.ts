@@ -1990,6 +1990,18 @@ describe("UsageService", () => {
             "example-model": { inputCostPerMillionTokens: 2, outputCostPerMillionTokens: 8 },
           },
         });
+        assert.deepStrictEqual(
+          yield* service.readModelRates(["example-model", "unlisted-model", "example-model"]),
+          [
+            {
+              model: "example-model",
+              inputCostPerToken: 0.000002,
+              outputCostPerToken: 0.000008,
+              cacheReadCostPerToken: 0.000002,
+              cacheCreationCostPerToken: 0.000002,
+            },
+          ],
+        );
         const overridden = yield* service.readSummary(WINDOW);
         assert.closeTo(overridden.buckets[0]?.costUsd ?? -1, 0.00006, 1e-12);
         assert.strictEqual(overridden.buckets[0]?.costSource, "modelPriced");

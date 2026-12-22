@@ -368,6 +368,37 @@ export function toolOutputIndicatesFailure(text: string): boolean {
   );
 }
 
+/** A trailing pipe or log reader can hide the test runner's exit status. */
+export function verificationSummary(output: string | undefined) {
+  if (!output) return undefined;
+  const tail = output.slice(-8192).replace(/\u001b\[[\d;]*m/gu, "");
+  let result: "passed" | "empty" | undefined;
+  for (const line of tail.split(/[\r\n]/u)) {
+    const text = line.trim();
+    if (/^Tests?\s+no tests executed$|^No test files found\b/iu.test(text)) {
+      result = "empty";
+      continue;
+    }
+    if (/^test result: FAILED\b|^Found [1-9]\d* errors?\b|^FAIL(?:\s|$)/u.test(text))
+      return "failed";
+    if (
+      /^test result: ok\. [1-9]\d* passed|^Found 0 warnings and 0 errors\b|^ok\s+\S+\s+\d+\.\d+s$/u.test(
+        text,
+      )
+    )
+      result = "passed";
+    if (
+      !/^(?:Tests?|Test Files|Test Suites|vp run)\s*:?\s+|^=+\s+\d+\s+|^\d+ (?:passed|failed|errors?)\b/iu.test(
+        text,
+      )
+    )
+      continue;
+    if (/\b[1-9]\d*(?:\/\d+)? (?:failed|errors?)\b/iu.test(text)) return "failed";
+    if (/\b[1-9]\d* passed\b|\b([1-9]\d*)\/\1 successful\b/iu.test(text)) result = "passed";
+  }
+  return result;
+}
+
 /** Whether a command failed. A reported exit code outranks text in its output. */
 export function commandIndicatesFailure(command: {
   readonly exitCode?: number | undefined;
