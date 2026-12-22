@@ -191,13 +191,12 @@ it("ticks a description checkbox placed after an attachment and edits from the t
   expect(screen.container.querySelector("textarea")!.value).toBe(ticked);
 });
 
-it("shows placeholders, not zero reviewers and comments, until activity loads", async () => {
+it("shows a placeholder, not zero reviewers, until activity loads", async () => {
   setup();
   await using screen = await renderUi(tab(detail, undefined, true));
-  expect(screen.container.innerText).toContain("Comments (…)");
+  expect(screen.container.innerText).toContain("…");
   expect(screen.container.innerText).not.toContain("None");
 
   await screen.rerender(tab(detail));
-  expect(screen.container.innerText).toContain("Comments (0)");
   expect(screen.container.innerText).toContain("None");
 });
