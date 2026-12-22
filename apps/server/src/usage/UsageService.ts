@@ -2695,7 +2695,8 @@ export const make = Effect.gen(function* () {
         model,
         inputCostPerToken,
         outputCostPerToken,
-        cacheReadCostPerToken,
+        // An unpublished cache read price bills as input, as summary costs do.
+        cacheReadCostPerToken: cacheReadCostPerToken ?? inputCostPerToken,
         cacheCreationCostPerToken,
       });
     }
