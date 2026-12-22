@@ -23,6 +23,7 @@ import * as Predicate from "effect/Predicate";
 import { MCP_APP_OUTPUT_KEY, readMcpAppReference } from "@t3tools/shared/mcpApp";
 import {
   commandIndicatesFailure,
+  verificationSummary,
   compactDynamicToolOutput,
   omitToolOutputImageData,
   toolOutputImages,
@@ -486,9 +487,14 @@ function projectTurnItemForWireBase(item: OrchestrationV2TurnItem): Orchestratio
       // A successful search can print "ENOENT" or "exit code 2", so output text
       // decides only when the provider reported no exit code.
       const failed = commandIndicatesFailure(item);
+      const verificationResult =
+        item.exitCode === undefined || /[;|\n]/u.test(item.input)
+          ? verificationSummary(output)
+          : undefined;
       return {
         ...projected,
         ...(failed ? { outputIndicatesFailure: true } : {}),
+        ...(verificationResult ? { verificationResult } : {}),
         ...(output?.trim() ? { outputOmitted: true } : {}),
       };
     }

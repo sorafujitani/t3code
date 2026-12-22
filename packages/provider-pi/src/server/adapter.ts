@@ -9,6 +9,7 @@ import { viewedImagePreviewPath } from "@t3tools/shared/mediaPreview";
 import * as Predicate from "effect/Predicate";
 import {
   ProviderDriverKind,
+  type ThreadContextBlock,
   type ChatAttachment,
   type ModelSelection,
   type OrchestrationV2ExecutionNode,
@@ -140,6 +141,69 @@ export interface PiAdapterOptions {
   };
 }
 
+function piContext(messages: unknown) {
+  if (!Array.isArray(messages)) return null;
+  const blocks: ThreadContextBlock[] = [];
+  const instructions: ThreadContextBlock[] = [];
+  const sections = new Map<string, string>();
+  const tools = new Map<string, string>();
+  for (const message of messages) {
+    const role = recordString(message, "role");
+    if (recordField(message, "excludeFromContext") === true) continue;
+    if (role === "system") {
+      const text = contentText(recordField(message, "content"));
+      if (text) instructions.push({ kind: "instructions", text });
+      const changes = recordField(message, "sections");
+      if (Predicate.isObject(changes)) {
+        for (const [name, value] of Object.entries(changes)) {
+          if (value === null) sections.delete(name);
+          else if (typeof value === "string") sections.set(name, value);
+        }
+      }
+      for (const key of ["toolsRemoved", "toolsAdded"]) {
+        const delta = recordField(message, key);
+        if (!Array.isArray(delta)) continue;
+        for (const tool of delta) {
+          const name = recordString(tool, "name");
+          if (!name) continue;
+          if (key === "toolsRemoved") tools.delete(name);
+          else tools.set(name, JSON.stringify(tool));
+        }
+      }
+      continue;
+    }
+    if (role === "branchSummary" || role === "compactionSummary") {
+      const summary = recordString(message, "summary");
+      if (summary) blocks.push({ kind: "summary", text: summary });
+      continue;
+    }
+    if (role === "bashExecution") {
+      const command = recordString(message, "command");
+      const output = recordString(message, "output");
+      if (command) blocks.push({ kind: "call", name: "bash", text: command });
+      if (output) blocks.push({ kind: "result", name: "bash", text: output });
+      continue;
+    }
+    const kind = role === "toolResult" ? "result" : role === "assistant" ? "assistant" : "user";
+    const content = recordField(message, "content");
+    for (const part of Array.isArray(content) ? content : [content]) {
+      if (recordField(part, "type") === "toolCall") {
+        blocks.push({
+          kind: "call",
+          name: recordString(part, "name"),
+          text: JSON.stringify(recordField(part, "arguments") ?? {}),
+        });
+      } else {
+        const text = typeof part === "string" ? part : contentText([part]);
+        if (text) blocks.push({ kind, text, name: recordString(message, "toolName") });
+      }
+    }
+  }
+  for (const [name, text] of sections) instructions.push({ kind: "instructions", name, text });
+  for (const [name, text] of tools) instructions.push({ kind: "tools", name, text });
+  return [...instructions, ...blocks];
+}
+
 function contentText(content: unknown): string {
   if (!Array.isArray(content)) {
     return typeof content === "string" ? content : "";
@@ -180,9 +244,9 @@ function isBoundedStructuredToolValue(value: unknown): boolean {
   return visit(value, 0);
 }
 
-function piToolOutput(result: unknown, toolName: string) {
+function piToolOutput(result: unknown, toolName: string): unknown {
   const rawContent = recordField(result, "content");
-  const content: ReadonlyArray<unknown> = Array.isArray(rawContent)
+  const content = Array.isArray(rawContent)
     ? rawContent
     : typeof rawContent === "string"
       ? [{ type: "text", text: rawContent }]
@@ -4607,6 +4671,26 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
                   new ProviderAdapter.ProviderAdapterRuntimeRequestResponseError({
                     driver: PI_PROVIDER,
                     requestId: requestInput.requestId,
+                    cause,
+                  }),
+              ),
+            ),
+        ),
+        readThreadContext: Effect.fn("PiAdapter.readThreadContext")(
+          function* ({ providerThread }) {
+            const id = providerThread.nativeThreadRef?.nativeId;
+            if (!id || threadState?.providerThread.nativeThreadRef?.nativeId !== id) return null;
+            const data = yield* request({ type: "get_messages" });
+            if (threadState?.providerThread.nativeThreadRef?.nativeId !== id) return null;
+            return piContext(recordField(data, "messages"));
+          },
+          (effect, { providerThread }) =>
+            effect.pipe(
+              Effect.mapError(
+                (cause) =>
+                  new ProviderAdapter.ProviderAdapterReadThreadSnapshotError({
+                    driver: PI_PROVIDER,
+                    providerThreadId: providerThread.id,
                     cause,
                   }),
               ),

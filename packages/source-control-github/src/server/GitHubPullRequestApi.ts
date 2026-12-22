@@ -257,10 +257,18 @@ export class GitHubSubjectScopeError extends Schema.TaggedError<GitHubSubjectSco
   },
 ) {
   override get message(): string {
-    if (this.operation === "deleteComment") {
-      return "Only your own deletable comments on this pull request can be removed.";
-    }
     return "The named subject did not belong to the named pull request.";
+  }
+}
+
+export class GitHubCommentDeleteRefusedError extends Schema.TaggedError<GitHubCommentDeleteRefusedError>()(
+  "GitHubCommentDeleteRefusedError",
+  {
+    cwd: Schema.String,
+  },
+) {
+  override get message(): string {
+    return "Only your own deletable comments on this pull request can be removed.";
   }
 }
 
@@ -366,6 +374,7 @@ export type GitHubPullRequestApiError =
   | GitHubDiffFileContentsUnavailableError
   | GitHubRepositorySelectorError
   | GitHubSubjectScopeError
+  | GitHubCommentDeleteRefusedError
   | GitHubWorkflowApprovalRefusedError
   | GitHubWorkflowApprovalHeadUnavailableError
   | GitHubWorkflowApprovalHeadChangedError
@@ -3833,7 +3842,7 @@ export const make = Effect.gen(function* () {
         !node.viewerDidAuthor ||
         !node.viewerCanDelete
       ) {
-        return yield* new GitHubSubjectScopeError({ cwd: input.cwd, operation: target.operation });
+        return yield* new GitHubCommentDeleteRefusedError({ cwd: input.cwd });
       }
       const variables = { commentId: node.id };
       yield* (

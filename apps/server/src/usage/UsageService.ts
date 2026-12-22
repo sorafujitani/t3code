@@ -12,6 +12,7 @@ import {
   type UsageProviderKind,
   type UsageSource,
   type UsagePricing,
+  type UsageModelRate,
   UsageSummary,
   type UsageSummaryInput,
   UsageReadError,
@@ -60,6 +61,7 @@ import {
 import {
   createOverrideRateTable,
   isUnlistedModel,
+  lookupRate,
   parseRateTable,
   type RateTable,
   sameRateTable,
@@ -329,6 +331,9 @@ const decodeCachedSources = Schema.decodeUnknownOption(
 export class UsageService extends Context.Service<
   UsageService,
   {
+    readonly readModelRates: (
+      models: readonly string[],
+    ) => Effect.Effect<readonly UsageModelRate[], UsageReadError>;
     readonly readSummary: (input: UsageSummaryInput) => Effect.Effect<UsageSummary, UsageReadError>;
     readonly refreshRates: Effect.Effect<UsagePricing>;
   }
@@ -2668,7 +2673,36 @@ export const make = Effect.gen(function* () {
     return summary;
   });
 
-  return { readSummary, refreshRates, awaitPersisted } as const;
+  const readModelRates = Effect.fn("UsageService.readModelRates")(function* (
+    models: readonly string[],
+  ) {
+    const settings = yield* readSettings;
+    const aliases = resolveModelAliases(settings.usageModelAliases);
+    const overrides = createOverrideRateTable(settings.usagePriceOverrides);
+    yield* ensureRates(false);
+    const result: UsageModelRate[] = [];
+    for (const model of new Set(models)) {
+      const key = aliases.get(model) ?? model;
+      const rate = overrides.get(key) ?? lookupRate(rates, key);
+      if (!rate) continue;
+      const {
+        inputCostPerToken,
+        outputCostPerToken,
+        cacheReadCostPerToken,
+        cacheCreationCostPerToken,
+      } = rate;
+      result.push({
+        model,
+        inputCostPerToken,
+        outputCostPerToken,
+        cacheReadCostPerToken,
+        cacheCreationCostPerToken,
+      });
+    }
+    return result;
+  });
+
+  return { readModelRates, readSummary, refreshRates, awaitPersisted } as const;
 });
 
 const encodeRevisionPayload = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));

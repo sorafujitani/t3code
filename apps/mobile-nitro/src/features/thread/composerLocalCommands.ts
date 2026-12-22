@@ -30,7 +30,6 @@ import {
   MessageId,
   type ModelSelection,
   type OrchestrationMessageContext,
-  type RuntimeMode,
   type ScopedThreadRef,
   ThreadId,
 } from "@t3tools/contracts";
@@ -192,7 +191,7 @@ function failureMessage(
 
 /**
  * apps/mobile's useStartSideChat: forks `source` into a side chat and sends `prompt` there with the
- * composer's model and permissions. Resolves the new thread, or why it did not start.
+ * composer's model and the server's Full access mode. Resolves the new thread, or why it did not start.
  */
 export async function startSideChat(
   input: {
@@ -202,7 +201,6 @@ export async function startSideChat(
     readonly draftAttachments: ReadonlyArray<{ readonly id: string }>;
     readonly context: OrchestrationMessageContext | undefined;
     readonly modelSelection: ModelSelection | null;
-    readonly runtimeMode: RuntimeMode;
   },
   reuseUnconfirmed = true,
 ): Promise<

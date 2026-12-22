@@ -35,7 +35,33 @@ import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as ManagedRelayDpopSigner from "../relay/managedRelay.ts";
 import { EnvironmentRpcUnavailableError, request } from "../rpc/client.ts";
 import type { EnvironmentShellState } from "./shell.ts";
-import { fetchEnvironmentThreadTranscript } from "./threadTranscriptHttp.ts";
+import {
+  fetchEnvironmentThreadContext,
+  fetchEnvironmentThreadTranscript,
+} from "./threadTranscriptHttp.ts";
+
+function threadRead<A, E, R>(
+  fetch: (input: Parameters<typeof fetchEnvironmentThreadTranscript>[0]) => Effect.Effect<A, E, R>,
+) {
+  return Effect.fn("orchestration.execute")(function* (input: { readonly threadId: ThreadId }) {
+    const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
+    const prepared = yield* SubscriptionRef.get(supervisor.prepared);
+    if (Option.isNone(prepared)) {
+      return yield* new EnvironmentRpcUnavailableError({
+        environmentId: supervisor.target.environmentId,
+        ...translatableMessage(msg("The source environment is not connected.")),
+      });
+    }
+    return yield* fetch({
+      prepared: prepared.value,
+      threadId: input.threadId,
+      signer: yield* Effect.serviceOption(ManagedRelayDpopSigner.ManagedRelayDpopSigner),
+      remoteAuthorization: yield* Effect.serviceOption(
+        RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization,
+      ),
+    });
+  });
+}
 
 export function createOrchestrationEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | HttpClient.HttpClient | R, E>,
@@ -124,26 +150,11 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
     }),
     threadTranscript: createEnvironmentCommand(runtime, {
       label: "environment-data:orchestration:thread-transcript",
-      execute: Effect.fn("orchestration.execute")(function* (input: {
-        readonly threadId: ThreadId;
-      }) {
-        const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
-        const prepared = yield* SubscriptionRef.get(supervisor.prepared);
-        if (Option.isNone(prepared)) {
-          return yield* new EnvironmentRpcUnavailableError({
-            environmentId: supervisor.target.environmentId,
-            ...translatableMessage(msg("The source environment is not connected.")),
-          });
-        }
-        return yield* fetchEnvironmentThreadTranscript({
-          prepared: prepared.value,
-          threadId: input.threadId,
-          signer: yield* Effect.serviceOption(ManagedRelayDpopSigner.ManagedRelayDpopSigner),
-          remoteAuthorization: yield* Effect.serviceOption(
-            RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization,
-          ),
-        });
-      }),
+      execute: threadRead(fetchEnvironmentThreadTranscript),
+    }),
+    threadContext: createEnvironmentCommand(runtime, {
+      label: "environment-data:orchestration:thread-context",
+      execute: threadRead(fetchEnvironmentThreadContext),
     }),
     v2: {
       dispatchCommand: createEnvironmentRpcCommand(runtime, {

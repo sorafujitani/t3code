@@ -1144,6 +1144,9 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
             : {
                 usageStatus: ending === "completed" ? "complete" : "partial",
                 usageScope: "main_agent",
+                modelRoundTrips: 2,
+                firstInputTokens: 17,
+                lastInputTokens: 17,
                 inputTokens: 34,
                 cachedInputTokens: 6,
                 cacheCreationTokens: 8,

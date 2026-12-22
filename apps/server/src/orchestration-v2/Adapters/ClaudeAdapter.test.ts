@@ -1,4 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- workflow fixtures use files and the fake Claude CLI uses Node streams
+import { claudeContext } from "./SessionContext.ts";
 import * as NodeEvents from "node:events";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -6636,6 +6637,16 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
         F.result({ result: "Done." }),
       ]);
       yield* h.awaitTerminal(1);
+      const live = h.harness
+        .eventsOf("provider_turn.updated")
+        .findLast((e) => e.providerTurn.status === "running" && e.providerTurn.turnTokenUsage)
+        ?.providerTurn.turnTokenUsage;
+      assert.deepInclude(live, {
+        usageStatus: "partial",
+        modelRoundTrips: 2,
+        inputTokens: 1450,
+        outputTokens: 85,
+      });
       const tokenUsages = h.harness
         .eventsOf("provider_turn.updated")
         .flatMap((e) => (e.providerTurn.tokenUsage ? [e.providerTurn.tokenUsage] : []));
@@ -7261,6 +7272,54 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
 });
 
 describe("ClaudeAdapter rollback", () => {
+  it("reads only the selected branch after the Claude compaction boundary", () => {
+    const reader = claudeContext("kept");
+    const row = (uuid: string, parentUuid: string | null) => ({
+      type: "user",
+      uuid,
+      parentUuid,
+      message: { content: uuid },
+    });
+    reader.push(row("old", null));
+    reader.push({ type: "system", subtype: "compact_boundary", uuid: "cut", parentUuid: "old" });
+    reader.push({ ...row("summary", "cut"), isCompactSummary: true });
+    reader.push(row("other", "summary"));
+    reader.push(row("kept", "summary"));
+    reader.push(row("discarded", "kept"));
+    assert.deepEqual(reader.result(), [
+      { kind: "summary", text: "summary" },
+      { kind: "user", text: "kept" },
+    ]);
+  });
+
+  it("keeps parallel tool calls and results that branch off the parent chain", () => {
+    const reader = claudeContext();
+    const call = (id: string, parentUuid: string) => ({
+      type: "assistant",
+      uuid: `call-${id}`,
+      parentUuid,
+      message: { id: "message", content: [{ type: "tool_use", id, name: "Read", input: id }] },
+    });
+    const result = (id: string) => ({
+      type: "user",
+      uuid: `result-${id}`,
+      parentUuid: `call-${id}`,
+      message: { content: [{ type: "tool_result", tool_use_id: id, content: `out ${id}` }] },
+    });
+    reader.push({ type: "user", uuid: "ask", parentUuid: null, message: { content: "ask" } });
+    reader.push(call("a", "ask"));
+    reader.push(call("b", "call-a"));
+    reader.push(result("a"));
+    reader.push(result("b"));
+    assert.deepEqual(reader.result(), [
+      { kind: "user", text: "ask" },
+      { kind: "call", name: "Read", text: "a" },
+      { kind: "call", name: "Read", text: "b" },
+      { kind: "result", text: "out a" },
+      { kind: "result", text: "out b" },
+    ]);
+  });
+
   it.effect.each([
     { kind: "fork with inherited head", fork: true, headMessageId: "remapped-inherited-head" },
     { kind: "ordinary thread", fork: false, headMessageId: undefined },

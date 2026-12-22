@@ -35,7 +35,14 @@ export function makeTurnUsageCheckpoints() {
         turn.tokenUsage &&
         previous?.tokenUsage &&
         now < deadline &&
-        Equal.equals({ ...turn, tokenUsage: previous.tokenUsage }, previous)
+        Equal.equals(
+          {
+            ...turn,
+            tokenUsage: previous.tokenUsage,
+            turnTokenUsage: previous.turnTokenUsage,
+          },
+          previous,
+        )
       ) {
         pending = event;
         return { hold: true };

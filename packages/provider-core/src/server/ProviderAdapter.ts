@@ -38,6 +38,7 @@ import {
   RunAttemptId,
   RunId,
   type ServerProviderAuth,
+  type ThreadContextBlock,
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
@@ -1054,6 +1055,9 @@ export interface ProviderAdapterSessionRuntime {
   readonly respondToRuntimeRequest: (
     input: ProviderAdapterRuntimeRequestResponseInput,
   ) => Effect.Effect<void, ProviderAdapterError>;
+  readonly readThreadContext?: (
+    input: ProviderAdapterReadThreadSnapshotInput,
+  ) => Effect.Effect<readonly ThreadContextBlock[] | null, ProviderAdapterError>;
   readonly readThreadSnapshot: (
     input: ProviderAdapterReadThreadSnapshotInput,
   ) => Effect.Effect<ProviderAdapterThreadSnapshot, ProviderAdapterError>;

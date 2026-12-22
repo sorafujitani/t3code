@@ -129,6 +129,8 @@ type OpenCodeStepUsage = Pick<
 
 interface OpenCodeTurnTokenUsageAccumulator {
   readonly partIds: Set<string>;
+  firstInputTokens?: number;
+  lastInputTokens?: number;
   readonly promptMessageIds: Set<string>;
   readonly assistantOwnershipByMessageId: Map<string, "owned" | "other" | "unknown">;
   readonly unresolvedStepsByMessageId: Map<string, Map<string, OpenCodeStepUsage>>;
@@ -165,7 +167,10 @@ function accumulateOpenCodeStepUsage(
 ): void {
   if (accumulator.partIds.has(part.id)) return;
   accumulator.partIds.add(part.id);
-  accumulator.inputTokens += part.tokens.input + part.tokens.cache.read + part.tokens.cache.write;
+  const input = part.tokens.input + part.tokens.cache.read + part.tokens.cache.write;
+  accumulator.inputTokens += input;
+  accumulator.firstInputTokens ??= input;
+  accumulator.lastInputTokens = input;
   accumulator.cachedInputTokens += part.tokens.cache.read;
   accumulator.cacheCreationTokens += part.tokens.cache.write;
   accumulator.outputTokens += part.tokens.output + part.tokens.reasoning;
@@ -1495,11 +1500,9 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
           runningUsageAt: DateTime.Utc | null = null,
         ) {
           const contextWindow = variantCache.get(turn.modelSelection.model.trim())?.contextWindow;
+          const usageAt = completedAt ?? runningUsageAt;
           const providerTurn: OrchestrationV2ProviderTurn = {
             ...turn.providerTurn,
-            ...(completedAt === null && runningUsageAt !== null
-              ? openCodeContextUsage(turn.usage.lastStep, contextWindow, runningUsageAt)
-              : {}),
             nativeTurnRef:
               turn.nativeUserMessageId === null
                 ? turn.providerTurn.nativeTurnRef
@@ -1507,7 +1510,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
             status,
             completedAt,
             ...(promptDropped ? { promptDropped: true } : {}),
-            ...(completedAt === null
+            ...(usageAt === null
               ? {}
               : {
                   turnTokenUsage:
@@ -1525,6 +1528,9 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
                             turn.usage.unresolvedStepsByMessageId.size === 0
                               ? ("complete" as const)
                               : ("partial" as const),
+                          modelRoundTrips: turn.usage.partIds.size,
+                          firstInputTokens: turn.usage.firstInputTokens,
+                          lastInputTokens: turn.usage.lastInputTokens,
                           inputTokens: turn.usage.inputTokens,
                           cachedInputTokens: turn.usage.cachedInputTokens,
                           cacheCreationTokens: turn.usage.cacheCreationTokens,
@@ -1532,7 +1538,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
                           reasoningTokens: turn.usage.reasoningTokens,
                           hasSubagents: turn.usage.hasSubagents,
                         },
-                  ...openCodeContextUsage(turn.usage.lastStep, contextWindow, completedAt),
+                  ...openCodeContextUsage(turn.usage.lastStep, contextWindow, usageAt),
                 }),
           };
           state.providerTurns.set(String(providerTurn.id), providerTurn);

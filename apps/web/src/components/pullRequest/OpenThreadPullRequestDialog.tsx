@@ -50,7 +50,7 @@ export function closeOpenThreadPullRequestDialog(): void {
   appAtomRegistry.set(openThreadPullRequestDialogAtom, null);
 }
 
-async function openPullRequestExternally(url: string): Promise<void> {
+export async function openPullRequestExternally(url: string): Promise<void> {
   const api = readLocalApi();
   if (!api) return;
   try {

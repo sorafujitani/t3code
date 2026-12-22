@@ -2293,6 +2293,7 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
       /** Set on the wire when output was withheld; fetch it with getTurnItem. */
       outputOmitted: Schema.optional(Schema.Boolean),
       outputIndicatesFailure: Schema.optional(Schema.Boolean),
+      verificationResult: Schema.optional(Schema.Literals(["passed", "failed", "empty"])),
       exitCode: Schema.optional(Schema.Int),
       /** Set when the command is a monitor, so background work lists it as a monitor. */
       monitor: Schema.optional(Schema.Boolean),
@@ -2688,6 +2689,21 @@ export const OrchestrationV2ThreadProjection = Schema.Struct({
   updatedAt: Schema.DateTimeUtc,
 });
 export type OrchestrationV2ThreadProjection = typeof OrchestrationV2ThreadProjection.Type;
+
+export const ThreadContextBlock = Schema.Struct({
+  kind: Schema.Literals([
+    "instructions",
+    "tools",
+    "user",
+    "assistant",
+    "call",
+    "result",
+    "summary",
+  ]),
+  name: Schema.optional(Schema.String),
+  text: Schema.String,
+});
+export type ThreadContextBlock = typeof ThreadContextBlock.Type;
 
 export const OrchestrationV2ThreadTranscript = Schema.Struct({
   threadId: ThreadId,

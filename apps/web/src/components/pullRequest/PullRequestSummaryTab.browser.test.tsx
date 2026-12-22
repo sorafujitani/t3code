@@ -113,8 +113,6 @@ const detail: PullRequestDetailView = {
   },
 };
 
-// The comment filter persists to localStorage, so tests that touch it start and end empty.
-
 const tab = (value = detail, revealUrl?: string, activityPending = false) => (
   <PullRequestSummaryTab
     scrollerRef={() => {}}
@@ -125,7 +123,7 @@ const tab = (value = detail, revealUrl?: string, activityPending = false) => (
     detail={value}
     observedAt={value.observedAt}
     activityPending={activityPending}
-    activityError={null}
+    onShowUnresolved={() => {}}
     onRefresh={() => {}}
   />
 );

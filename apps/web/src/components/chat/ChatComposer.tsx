@@ -69,7 +69,6 @@ import {
   PRIMARY_LOCAL_ENVIRONMENT_ID,
 } from "@t3tools/contracts";
 import type { EnvironmentConnectionPresentation } from "@t3tools/client-runtime/connection";
-import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 import {
   executeAtomQuery,
   isAtomCommandInterrupted,
@@ -288,7 +287,6 @@ import {
   type ComposerStopHandle,
 } from "./ComposerPrimaryActions";
 import { ComposerFooterPrimaryActions } from "./ComposerFooterControls";
-import { ComposerStatusLine } from "./ComposerStatusLine";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 import { resolveComposerMenuActiveItemId } from "./composerMenuHighlight";
 import { buildPullRequestReferenceContext } from "../pullRequest/pullRequestDetail.logic";
@@ -574,8 +572,6 @@ export interface ChatComposerProps {
   activeProjectId: ProjectId | null;
   projectName?: string | undefined;
 
-  contextWindow: ContextWindowSnapshot | null;
-  turns: number;
   compactThreadUnavailable: boolean;
   compactDisabled: boolean;
 
@@ -5548,11 +5544,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           </div>
         </div>
       </div>
-      <ComposerStatusLine
-        harness={selectedProviderEntry?.displayName ?? null}
-        contextWindow={props.contextWindow}
-        turns={props.turns}
-      />
     </form>
   );
   return (

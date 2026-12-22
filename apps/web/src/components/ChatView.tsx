@@ -6,6 +6,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { msg, useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
+import { ComposerStatusLine } from "./chat/ComposerStatusLine";
 import { countUserTurns } from "./chat/ComposerStatusLine.logic";
 import {
   draftRuntimeModeLimitsInstance,
@@ -265,7 +266,6 @@ import { backgroundVoiceInput, hasPresentedActiveVoiceInput } from "../speech/vo
 import { DEFAULT_RESOLVED_KEYBINDINGS, isMacPlatform } from "@t3tools/shared/keybindings";
 import { effectiveShortcutsForCommand, shortcutLabelForCommand } from "../keybindings";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
-import { registerCommands } from "../shortcuts/dispatcher";
 import { cn } from "~/lib/utils";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import { toastManager } from "./ui/toast";
@@ -3419,7 +3419,6 @@ export default function ChatView(props: ChatViewProps) {
         if (!event.repeat) copyActiveThreadReference();
       },
       "pullRequest.open": ({ event }) => {
-        if (view.document.querySelector('[role="dialog"], [role="alertdialog"]')) return false;
         if (!event.repeat) openActiveThreadPullRequestStable();
       },
       "thread.previousTurn": ({ event }) =>
@@ -3508,38 +3507,6 @@ export default function ChatView(props: ChatViewProps) {
     toggleRightPanelMaximizedStable,
     closeActiveRightPanelSurfaceStable,
     copyActiveThreadReferenceStable,
-  ]);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lets pullRequest.open work while focus is inside a side chat pane
-  useEffect(() => {
-    if (embedded || activeThreadId === null || backgroundThread) return;
-    return registerCommands(
-      {
-        "pullRequest.open": (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          if (!event.repeat) openActiveThreadPullRequestStable();
-        },
-      },
-      {
-        view,
-        capture: true,
-        keybindings: () => keybindings,
-        when: (event) =>
-          !isCommandPaletteOpen() &&
-          isInSideChatPane(event.target) &&
-          !view.document.querySelector('[role="dialog"], [role="alertdialog"]'),
-        context: () => getShortcutContextStable(view.document.activeElement),
-      },
-    );
-  }, [
-    activeThreadId,
-    backgroundThread,
-    embedded,
-    getShortcutContextStable,
-    keybindings,
-    openActiveThreadPullRequestStable,
-    view,
   ]);
 
   usePasteToFocusComposer(embedded ? null : activeThreadId, composerRef);
@@ -4550,8 +4517,6 @@ export default function ChatView(props: ChatViewProps) {
                             ) : null}
                             {!composerMounted ? null : (
                               <ChatComposer
-                                contextWindow={activeContextWindow}
-                                turns={countUserTurns(serverVisibleTurnItems)}
                                 canOperateThread={canOperateThread}
                                 reportedModelSelection={reportedModelSelection}
                                 multipleModelSelections={multipleModelSelections}
@@ -4722,6 +4687,17 @@ export default function ChatView(props: ChatViewProps) {
                                 onMoveEditingQueuedMessageToStash={queuedRunEdit.removeEditedRun}
                               />
                             )}
+                            {composerMounted ? (
+                              <ComposerStatusLine
+                                harness={selectedProviderEntry?.displayName ?? null}
+                                contextWindow={activeContextWindow}
+                                turns={countUserTurns(serverVisibleTurnItems)}
+                                hasUnloadedTurns={
+                                  serverThreadHistory.hasMoreHistory ||
+                                  (serverThreadHistory.gaps?.length ?? 0) > 0
+                                }
+                              />
+                            ) : null}
                           </div>
                         </ComposerSurface.Host>
                         <div className="min-h-0">

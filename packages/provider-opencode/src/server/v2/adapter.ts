@@ -179,6 +179,8 @@ interface ActiveTurn {
   // A reconnect dropped events, so steps may have ended unseen.
   missedEvents: boolean;
   steps: number;
+  firstInputTokens?: number;
+  lastInputTokens?: number;
   readonly models: Set<string>;
   lastStep: Tokens | undefined;
   before: string | null | undefined;
@@ -789,6 +791,9 @@ const turnTokenUsage = (turn: ActiveTurn, status: OrchestrationV2ProviderTurn["s
           status === "completed" && !turn.missedEvents && turn.steps >= turn.startedSteps
             ? ("complete" as const)
             : ("partial" as const),
+        modelRoundTrips: turn.steps,
+        firstInputTokens: turn.firstInputTokens,
+        lastInputTokens: turn.lastInputTokens,
         inputTokens: turn.usage.input,
         cachedInputTokens: turn.usage.cached,
         cacheCreationTokens: turn.usage.cacheWrite,
@@ -3268,7 +3273,10 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           if (tokens === undefined) return;
           turn.steps += 1;
           turn.lastStep = tokens;
-          turn.usage.input += tokens.input + tokens.cache.read + tokens.cache.write;
+          const input = tokens.input + tokens.cache.read + tokens.cache.write;
+          turn.usage.input += input;
+          turn.firstInputTokens ??= input;
+          turn.lastInputTokens = input;
           turn.usage.cached += tokens.cache.read;
           turn.usage.cacheWrite += tokens.cache.write;
           turn.usage.output += tokens.output + tokens.reasoning;
@@ -3283,6 +3291,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           // A long turn, like a subagent's only one, would otherwise show no context usage until it ends.
           return yield* emitProviderTurn(turn, {
             ...turn.providerTurn,
+            turnTokenUsage: turnTokenUsage(turn, "running"),
             tokenUsage: stepTokenUsage(tokens, stepWindow, yield* DateTime.now),
           });
         }
