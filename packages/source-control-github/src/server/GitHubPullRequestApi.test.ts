@@ -2844,7 +2844,7 @@ layer("GitHubPullRequestApi.layer", (it) => {
           ),
         );
         const error = yield* Effect.flip(cli.deleteComment(input));
-        expect(error._tag).toBe("GitHubSubjectScopeError");
+        expect(error._tag).toBe("GitHubCommentDeleteRefusedError");
       }
       expect(mockedExecute).toHaveBeenCalledTimes(3);
       route(

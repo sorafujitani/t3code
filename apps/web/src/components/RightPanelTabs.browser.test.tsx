@@ -36,10 +36,9 @@ it.each([
   { kind: "device", id: "device" },
   { kind: "preview", id: "browser:new", resourceId: null },
 ] satisfies RightPanelSurface[])(
-  "handles navigation, close, and menu shortcuts for $kind",
+  "handles navigation and menu shortcuts for $kind",
   async (surface) => {
     const onActivate = vi.fn();
-    const onClose = vi.fn();
     const noop = () => {};
     const surfaces = [
       surface,
@@ -71,7 +70,7 @@ it.each([
             onActivate(next);
             setActive(next);
           }}
-          onCloseSurface={onClose}
+          onCloseSurface={noop}
           onCloseSelectedSurfaces={noop}
           onCloseOtherSurfaces={noop}
           onCloseSurfacesToRight={noop}
@@ -117,7 +116,7 @@ it.each([
     await using screen = await render(<Panel />);
     using cleanup = new DisposableStack();
     cleanup.defer(startWorkspaceFocus(screen.router!));
-    let editor = screen.getByRole("textbox", { name: "Side input" }).element();
+    const editor = screen.getByRole("textbox", { name: "Side input" }).element();
     editor.focus();
     const mod = navigator.platform.toLowerCase().includes("mac")
       ? { metaKey: true }
@@ -158,43 +157,8 @@ it.each([
     );
     expect(onActivate).toHaveBeenCalledWith(surfaces[1]);
     await expect.element(screen.getByRole("textbox", { name: "Side input" })).toHaveFocus();
-    editor = screen.getByRole("textbox", { name: "Side input" }).element();
-    const closeEvent = new KeyboardEvent("keydown", {
-      key: "w",
-      code: "KeyW",
-      ...mod,
-      bubbles: true,
-      cancelable: true,
-    });
-    editor.dispatchEvent(closeEvent);
-    expect(closeEvent.defaultPrevented).toBe(true);
-    expect(onClose).toHaveBeenCalledExactlyOnceWith(surfaces[1]);
-    editor.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "w",
-        code: "KeyW",
-        ...mod,
-        repeat: true,
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
-    expect(onClose).toHaveBeenCalledTimes(1);
-    dispatchMenuAction("rightPanel.close");
-    expect(onClose).toHaveBeenCalledTimes(2);
-    editor.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "t",
-        code: "KeyT",
-        ...mod,
-        altKey: true,
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
-    await expect.element(page.getByRole("menuitem", { name: /Side chat/ })).toBeVisible();
-    dispatchMenuAction("rightPanel.close");
-    expect(onClose).toHaveBeenCalledTimes(2);
+    dispatchMenuAction("sideChat.previous");
+    expect(onActivate).toHaveBeenLastCalledWith(surface);
   },
 );
 

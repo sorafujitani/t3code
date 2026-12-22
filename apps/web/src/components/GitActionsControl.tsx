@@ -1093,8 +1093,8 @@ function ChangesRow({
 interface PullRequestChanges {
   reference: PullRequestRef;
   url: string;
-  additions: number | undefined;
-  deletions: number | undefined;
+  additions: number;
+  deletions: number;
 }
 
 function PullRequestChangesRow({
@@ -1113,7 +1113,6 @@ function PullRequestChangesRow({
         })
       : null,
   );
-  if (additions === undefined || deletions === undefined) return null;
   return (
     <ChangesRow
       pullRequestNumber={reference.number}
@@ -2298,9 +2297,14 @@ export default function ThreadGitActionsControl({
   const snapshot = currentLink?.snapshot;
   const counts =
     summary?.additions !== undefined && summary.deletions !== undefined ? summary : snapshot;
+  // Without the PR's own counts, the branch comparison stays: it needs no source control host.
   const pullRequestChanges =
-    reference && url && (summary?.state ?? snapshot?.state ?? branchPr?.state) === "open"
-      ? { reference, url, additions: counts?.additions, deletions: counts?.deletions }
+    reference &&
+    url &&
+    (summary?.state ?? snapshot?.state ?? branchPr?.state) === "open" &&
+    counts?.additions !== undefined &&
+    counts.deletions !== undefined
+      ? { reference, url, additions: counts.additions, deletions: counts.deletions }
       : null;
 
   const persistThreadBranchSync = (branch: string | null, manualSelection = false) => {

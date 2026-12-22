@@ -439,10 +439,7 @@ export function createWorkspaceFocusController(doc: Document) {
   const tryFocus = () => {
     if (pending && focus(pending.area, pending.restore, pending.selector)) cancelRequest();
   };
-  const observer = new MutationObserver(() => {
-    tryFocus();
-    if (pending) schedule();
-  });
+  const observer = new MutationObserver(() => schedule());
   const cancelRequest = () => {
     pending = undefined;
     cancelOnInput = false;
@@ -452,9 +449,7 @@ export function createWorkspaceFocusController(doc: Document) {
   };
   const schedule = () => {
     cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => {
-      tryFocus();
-    });
+    frame = requestAnimationFrame(tryFocus);
   };
   const request = (target: WorkspaceFocusTarget) => {
     cancelRequest();

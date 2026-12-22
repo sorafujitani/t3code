@@ -802,6 +802,9 @@ const make = Effect.gen(function* () {
       return null;
     const blocks = yield* session.value.readThreadContext({ providerThread }).pipe(
       Effect.timeout("15 seconds"),
+      Effect.tapError((cause) =>
+        Effect.logWarning("Could not read the provider session's context", { threadId, cause }),
+      ),
       Effect.orElseSucceed(() => null),
     );
     if (!blocks?.length) return null;

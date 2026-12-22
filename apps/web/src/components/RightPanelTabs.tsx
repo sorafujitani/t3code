@@ -1330,6 +1330,7 @@ export function adjacentPanelSurface(
 
 export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const gt = useGT();
+  const view = useOwnerWindow();
   const messages = useMessages();
   const focusedSurface = props.surfaces.find((surface) => surface.id === props.activeSurfaceId);
   const ownsDesktopTitleBar = isElectron && props.mode === "inline";
@@ -1377,54 +1378,43 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   }));
 
   const movePanelTab = useEffectEvent((direction: 1 | -1) => {
-    if (document.querySelector(LAUNCHER_SHORTCUT_BLOCKING_LAYERS)) return false;
+    if (view.document.querySelector(LAUNCHER_SHORTCUT_BLOCKING_LAYERS)) return false;
     const target = adjacentPanelSurface(props.surfaces, props.activeSurfaceId, direction);
     if (!target) return false;
     props.onActivate(target);
-    requestWorkspaceFocus({ area: "panel", restore: false });
+    requestWorkspaceFocus({ area: "panel", restore: false }, view.document);
     return true;
   });
-  const closePanelTab = useEffectEvent((repeat = false) => {
-    if (!focusedSurface || document.querySelector(LAUNCHER_SHORTCUT_BLOCKING_LAYERS)) return false;
-    if (!repeat) {
-      if (hasSelection) props.onCloseSelectedSurfaces(selectedSurfaces);
-      else props.onCloseSurface(focusedSurface);
-    }
-    return true;
-  });
-  const onPanelKeyDown = useEffectEvent((event: KeyboardEvent) => {
+  const onMovePanelTabKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented || event.isComposing) return;
     const command = resolveShortcutCommand(event, props.keybindings, {
-      context: { ...props.getShortcutContext(), rightPanelOpen: true },
+      matchCommand: (candidate) =>
+        candidate === "sideChat.previous" || candidate === "sideChat.next",
+      readContext: () => ({ ...props.getShortcutContext(), rightPanelOpen: true }),
     });
-    if (command === "rightPanel.close") {
-      if (!closePanelTab(event.repeat)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      return;
-    }
-    if (command === "sideChat.previous" || command === "sideChat.next") {
-      if (!document.activeElement?.closest('[data-workspace-area="panel"]')) return;
-      if (!movePanelTab(command === "sideChat.next" ? 1 : -1)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      return;
-    }
+    if (command !== "sideChat.previous" && command !== "sideChat.next") return;
+    if (!view.document.activeElement?.closest('[data-workspace-area="panel"]')) return;
+    if (!movePanelTab(command === "sideChat.next" ? 1 : -1)) return;
+    event.preventDefault();
+    event.stopPropagation();
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes a document keydown listener for panel shortcuts while the panel is open
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes document keydown and the desktop menu actions (forwarded from a focused browser page) for the tab shortcuts while the panel is open
   useEffect(() => {
     if (props.open === false) return;
-    document.addEventListener("keydown", onPanelKeyDown, true);
-    const close = registerMenuAction("rightPanel.close", () => closePanelTab());
-    const previous = registerMenuAction("sideChat.previous", () => movePanelTab(-1));
-    const next = registerMenuAction("sideChat.next", () => movePanelTab(1));
+    view.document.addEventListener("keydown", onMovePanelTabKeyDown, true);
+    // The browser page that forwards the actions is in the main window.
+    const unregister =
+      view === window
+        ? [
+            registerMenuAction("sideChat.previous", () => movePanelTab(-1)),
+            registerMenuAction("sideChat.next", () => movePanelTab(1)),
+          ]
+        : [];
     return () => {
-      document.removeEventListener("keydown", onPanelKeyDown, true);
-      previous();
-      next();
-      close();
+      view.document.removeEventListener("keydown", onMovePanelTabKeyDown, true);
+      for (const stop of unregister) stop();
     };
-  }, [props.open]);
+  }, [props.open, view]);
 
   const updateTabScrollState = (viewport: HTMLDivElement, availableWidth: number) => {
     // The arrows take up space in the strip only while the tabs overflow.
@@ -1558,7 +1548,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   });
 
   // The panel's own window: a thread pop-out's panel must not take the main window's keys.
-  const view = useOwnerWindow();
   const addSurfaceMenuBlocked = () =>
     !addSurfaceMenuOpen && view.document.querySelector(LAUNCHER_SHORTCUT_BLOCKING_LAYERS) !== null;
   const onNewSurfaceKeyDown = useEffectEvent((event: KeyboardEvent) => {

@@ -76,9 +76,9 @@ const PREVIEW_FORWARDED_COMMANDS = [
   "sidebar.previousProject",
   "sidebar.nextProject",
   "rightPanel.toggle",
+  "rightPanel.toggleMaximized",
   "rightPanel.new",
   "rightPanel.close",
-  "rightPanel.toggleMaximized",
   "thread.copyReference",
   "preview.focusUrl",
   "preview.zoomIn",
@@ -419,10 +419,10 @@ export function ReopenClosedViewShortcut() {
     if (!preview) return;
     const options = {
       context: {
-        rightPanelOpen: true,
-        rightPanelFocus: true,
         previewFocus: true,
         previewOpen: true,
+        rightPanelOpen: true,
+        rightPanelFocus: true,
         terminalFocus: false,
         terminalOpen,
         editableFocus: false,

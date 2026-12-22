@@ -48,7 +48,6 @@ import {
   claudeModelLedger,
   claudeReportedContextWindow,
   claudeReportedContextWindows,
-  claudeUsageSegment,
   normalizeClaudeTurnTokenUsage,
   type ClaudeLedgerUsage,
   type ClaudeModelLedger,
@@ -158,6 +157,7 @@ import {
   type RunId,
   type ResolvedMcpServer,
   type ThreadId,
+  type TurnTokenUsage,
   resolveIdleCompaction,
   isDelegatedAppThread,
 } from "@t3tools/contracts";
@@ -419,9 +419,14 @@ function makeClaudeLiveUsage() {
       }
       messages.set(id, next);
     },
-    finish(usage: ReturnType<typeof normalizeClaudeTurnTokenUsage>) {
-      return messages.size === usage.modelRoundTrips && totals.inputTokens === usage.inputTokens
-        ? { ...usage, ...this.range() }
+    finish(usage: TurnTokenUsage): TurnTokenUsage {
+      // A process that died mid-turn reports nothing, but its requests were still observed.
+      if (usage.usageStatus === "unavailable") {
+        return { ...usage, ...this.snapshot(usage.hasSubagents) };
+      }
+      // The result's num_turns also counts parallel tool results, so it is not the request count.
+      return messages.size > 0 && totals.inputTokens === usage.inputTokens
+        ? { ...usage, modelRoundTrips: messages.size, ...this.range() }
         : usage;
     },
     range() {
@@ -6218,7 +6223,7 @@ interface ActiveClaudeTurnContext {
   // The title a `session_title_changed` frame reported; a `/rename` result applies it to the thread.
   nativeSessionTitle: string | null;
   // Steers end segments whose usage is excluded from the final result; bill them too, oldest first.
-  readonly steeredSegmentUsage: Array<ReturnType<typeof claudeUsageSegment>>;
+  readonly steeredSegmentUsage: Array<SDKResultMessage["usage"]>;
   // Set as finalization starts: a steer admitted later would stay pending
   // forever, so it fails and the orchestrator follows up instead.
   steersClosed: boolean;
@@ -11187,7 +11192,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             );
             assistant.fallbackText = "";
           }
-          context.steeredSegmentUsage.push(claudeUsageSegment(context.heldResult));
+          context.steeredSegmentUsage.push(context.heldResult.usage);
           context.steeredLedgerUsage = addClaudeLedgerUsage(
             context.steeredLedgerUsage,
             resultLedgerUsage.get(context.heldResult),
@@ -14240,7 +14245,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                   completedAt,
                 });
               }
-              context.steeredSegmentUsage.push(claudeUsageSegment(message));
+              context.steeredSegmentUsage.push(message.usage);
               context.steeredLedgerUsage = addClaudeLedgerUsage(
                 context.steeredLedgerUsage,
                 resultLedgerUsage.get(message),

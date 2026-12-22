@@ -111,7 +111,10 @@ export function codexContext(threadId: string) {
 }
 
 export function claudeContext(head?: string) {
-  const rows = new Map<string, { parent: unknown; blocks: Block[] }>();
+  const rows = new Map<
+    string,
+    { parent: unknown; blocks: Block[]; messageId?: unknown; calls: unknown[]; results: unknown[] }
+  >();
   let last: string | undefined;
   return {
     push(entry: Entry) {
@@ -129,19 +132,45 @@ export function claudeContext(head?: string) {
         );
         last = entry.uuid;
       }
-      rows.set(entry.uuid, { parent: entry.parentUuid, blocks });
+      const parts = field(entry.message, "content");
+      const ids = (type: string, key: string) =>
+        Array.isArray(parts)
+          ? parts.filter((part) => field(part, "type") === type).map((part) => field(part, key))
+          : [];
+      rows.set(entry.uuid, {
+        parent: entry.parentUuid,
+        blocks,
+        messageId: entry.type === "assistant" ? field(entry.message, "id") : undefined,
+        calls: ids("tool_use", "id"),
+        results: ids("tool_result", "tool_use_id"),
+      });
     },
     result() {
-      const chain: Block[][] = [];
+      const chain = new Set<string>();
+      const messages = new Set<unknown>();
       let cursor: unknown = head ?? last;
-      while (typeof cursor === "string") {
+      while (typeof cursor === "string" && !chain.has(cursor)) {
         const row = rows.get(cursor);
         if (!row) break;
-        chain.push(row.blocks);
-        rows.delete(cursor);
+        chain.add(cursor);
+        if (row.messageId !== undefined) messages.add(row.messageId);
         cursor = row.parent;
       }
-      return chain.reverse().flat();
+      // Parallel tool calls branch off the parent chain: they share its message id, and their
+      // results answer those calls.
+      const calls = new Set<unknown>();
+      const blocks: Block[] = [];
+      for (const [uuid, row] of rows) {
+        if (
+          !chain.has(uuid) &&
+          !messages.has(row.messageId) &&
+          !row.results.some((id) => calls.has(id))
+        )
+          continue;
+        for (const id of row.calls) calls.add(id);
+        blocks.push(...row.blocks);
+      }
+      return blocks;
     },
   };
 }

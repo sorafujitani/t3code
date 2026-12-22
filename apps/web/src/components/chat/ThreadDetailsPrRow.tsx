@@ -31,7 +31,6 @@ import type { ComposerThreadTarget } from "~/composerDraftStore";
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";
 import { usePullRequestChecksRefresh } from "~/hooks/usePullRequestChecksRefresh";
 import { cn } from "~/lib/utils";
-import { readLocalApi } from "~/localApi";
 import { useServerConfigs } from "~/state/entities";
 import { useEnvironmentScope } from "~/state/session";
 import { pullRequestEnvironment } from "~/state/pullRequests";
@@ -54,6 +53,7 @@ import {
   resolveThreadPanelPullRequestAction,
 } from "../pullRequest/pullRequestDetail.logic";
 import { PullRequestChecksPopover } from "../pullRequest/PullRequestChecksPopover";
+import { openPullRequestExternally } from "../pullRequest/OpenThreadPullRequestDialog";
 import { openOnHostLabel } from "../pullRequest/pullRequestLinkContextMenu";
 import {
   pullRequestChecksState,
@@ -615,7 +615,7 @@ export function ThreadDetailsPrRow({
             size="sm"
             part={showMetadata ? "icon" : "secondary"}
             aria-label={externalLabel}
-            onClick={() => void readLocalApi()?.shell.openExternal(externalUrl)}
+            onClick={() => void openPullRequestExternally(externalUrl)}
           />
         }
         label={externalLabel}

@@ -11,7 +11,7 @@ import { m, type MessageResolver } from "~/i18n/messages";
 import type { OrchestrationV2ProjectedTurnItem, OrchestrationV2TurnItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
-export type WorkTimelineStatus = "pending" | "in_progress" | "completed" | "blocked";
+export type WorkTimelineStatus = "pending" | "in_progress" | "completed" | "failed" | "stopped";
 export interface WorkTimelineNode {
   readonly id: string;
   readonly title: string;
@@ -33,8 +33,6 @@ export interface WorkTimelineNode {
   readonly parentId?: string;
   /** Short excerpt of the user input this work followed. */
   readonly prompt?: string;
-  /** Separator text. This row is not a task. */
-  readonly divider?: string;
 }
 
 export interface WorkTimelineSnapshot {
@@ -45,7 +43,8 @@ const STATUS_LABELS: Record<WorkTimelineStatus, string> = {
   pending: msg("Pending"),
   in_progress: msg("In progress"),
   completed: msg("Completed"),
-  blocked: msg("Blocked"),
+  failed: msg("Failed"),
+  stopped: msg("Stopped"),
 };
 
 type TurnVisibility = OrchestrationV2ProjectedTurnItem["visibility"];
@@ -90,14 +89,6 @@ const WORK_TYPES = new Set([
 const WORK_LIMIT = 40;
 const GENERIC_FILE_TITLE =
   /^(?:changed|updated|edited|modified)(?:\s+\d+)?\s+(?:a\s+)?files?$|^file changes?$/iu;
-const WORK_LABELS: Record<string, string> = {
-  command_execution: msg("Ran command"),
-  file_change: msg("Changed a file"),
-  file_search: msg("Searched files"),
-  web_search: msg("Searched the web"),
-  dynamic_tool: msg("Used a tool"),
-};
-
 export function projectThreadTimeline(
   items: ReadonlyArray<ThreadTimelineItem>,
   resolve: MessageResolver = m,
@@ -281,18 +272,11 @@ function fileTree(
   input: string | null,
 ): readonly WorkTimelineNode[] {
   const files = uniqueFiles(resolve, [...run].reverse().flatMap(fileChangesOf));
-  const merged = mergedWorkStatus(resolve, run);
+  const status = mergedWorkStatus(run);
   const id = run.flatMap((item) => (item.id ? [item.id] : [])).join("+") || `files-${index}`;
   const owned = (row: WorkTimelineNode) => annotate(row, parentId, input);
   if (files.length === 0) {
-    return [
-      owned(
-        place(
-          node(resolve, id, resolve(msg("Updated a file")), merged.status, "", merged.label),
-          depth,
-        ),
-      ),
-    ];
+    return [owned(place(node(resolve, id, resolve(msg("Updated a file")), status), depth))];
   }
   const first = files[0];
   if (!first) return [];
@@ -305,9 +289,7 @@ function fileTree(
               resolve,
               id,
               resolve(msg`${{ verb: first.verb }} ${{ name: first.name }}`),
-              merged.status,
-              "",
-              merged.label,
+              status,
             ),
             run,
           ),
@@ -326,9 +308,7 @@ function fileTree(
           sameVerb
             ? resolve(msg`${{ verb: first.verb }} ${{ count: files.length }} files`)
             : resolve(msg`${{ count: files.length }} files`),
-          merged.status,
-          "",
-          merged.label,
+          status,
         ),
         run,
       ),
@@ -341,9 +321,7 @@ function fileTree(
         resolve,
         `${id}:${fileIndex}`,
         sameVerb ? file.name : resolve(msg`${{ verb: file.verb }} ${{ name: file.name }}`),
-        merged.status,
-        "",
-        merged.label,
+        status,
       ),
       depth + 1,
     ),
@@ -383,26 +361,11 @@ function isGenericFile(item: ThreadTimelineItem): boolean {
   );
 }
 
-function mergedWorkStatus(
-  resolve: MessageResolver,
-  items: readonly ThreadTimelineItem[],
-): {
-  readonly status: WorkTimelineStatus;
-  readonly label: string;
-} {
-  const activities = items.map((item) => item.activityStatus ?? "");
-  const statuses = activities.map((activity) => workStatus(activity));
-  const status = statuses.includes("in_progress")
-    ? "in_progress"
-    : statuses.includes("blocked")
-      ? "blocked"
-      : "completed";
-  if (status === "in_progress") return { status, label: resolve(STATUS_LABELS[status]) };
-  if (activities.includes("failed")) return { status, label: resolve(msg("Failed")) };
-  if (activities.includes("cancelled") || activities.includes("interrupted")) {
-    return { status, label: resolve(msg("Stopped")) };
-  }
-  return { status, label: resolve(STATUS_LABELS[status]) };
+function mergedWorkStatus(items: readonly ThreadTimelineItem[]): WorkTimelineStatus {
+  const statuses = new Set(items.map((item) => workStatus(item.activityStatus ?? "")));
+  if (statuses.has("in_progress")) return "in_progress";
+  if (statuses.has("failed")) return "failed";
+  return statuses.has("stopped") ? "stopped" : "completed";
 }
 
 function place(row: WorkTimelineNode, depth: number): WorkTimelineNode {
@@ -522,7 +485,7 @@ function segmentByPrompt(nodes: readonly WorkTimelineNode[]): WorkTimelineNode[]
     current = [];
   };
   for (const node of nodes) {
-    if (node.depth === 0 && !node.compact && !node.divider) {
+    if (node.depth === 0 && !node.compact) {
       const next = node.prompt;
       if (open && next !== prompt) flush();
       prompt = next;
@@ -539,8 +502,6 @@ function workNode(
   item: ThreadTimelineItem,
   index: number,
 ): WorkTimelineNode {
-  const activity = item.activityStatus ?? "";
-  const status = workStatus(activity);
   const phrase =
     item.type === "file_change" ? fileChangePhrase(resolve, item) : workPhrase(resolve, item);
   const row = annotate(
@@ -549,9 +510,8 @@ function workNode(
         resolve,
         item.id || `work-${index}`,
         phrase.title,
-        status,
+        workStatus(item.activityStatus ?? ""),
         phrase.note,
-        workStatusLabel(resolve, activity, status),
       ),
       [item],
     ),
@@ -572,21 +532,9 @@ function workPhrase(
       return searchPhrase(resolve, "files", item);
     case "web_search":
       return searchPhrase(resolve, "the web", item);
-    case "dynamic_tool":
-      return toolPhrase(resolve, item);
     default:
-      return plainPhrase(resolve, item);
+      return toolPhrase(resolve, item);
   }
-}
-
-function plainPhrase(
-  resolve: MessageResolver,
-  item: ThreadTimelineItem,
-): { readonly title: string; readonly note: string } {
-  const detail = shortenPaths(excerpt(item.detail ?? ""));
-  const titled = shortenPaths(excerpt((item.title ?? "").trim()));
-  const title = titled || detail || resolve(WORK_LABELS[item.type] ?? msg("Work"));
-  return { title, note: detail && detail !== title ? detail : "" };
 }
 
 function commandPhrase(
@@ -795,21 +743,9 @@ function fileBasename(path: string): string {
 }
 
 function workStatus(activity: string): WorkTimelineStatus {
-  if (activity === "completed") return "completed";
-  if (activity === "failed" || activity === "cancelled" || activity === "interrupted") {
-    return "blocked";
-  }
+  if (activity === "completed" || activity === "failed") return activity;
+  if (activity === "cancelled" || activity === "interrupted") return "stopped";
   return "in_progress";
-}
-
-function workStatusLabel(
-  resolve: MessageResolver,
-  activity: string,
-  status: WorkTimelineStatus,
-): string {
-  if (activity === "failed") return resolve(msg("Failed"));
-  if (activity === "cancelled" || activity === "interrupted") return resolve(msg("Stopped"));
-  return resolve(STATUS_LABELS[status]);
 }
 
 function node(
@@ -818,13 +754,12 @@ function node(
   title: string,
   status: WorkTimelineStatus,
   note = "",
-  statusLabel = resolve(STATUS_LABELS[status]),
 ): WorkTimelineNode {
   return {
     id,
     title,
     status,
-    statusLabel,
+    statusLabel: resolve(STATUS_LABELS[status]),
     note,
     depth: 0,
   };

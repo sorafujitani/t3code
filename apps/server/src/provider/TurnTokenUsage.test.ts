@@ -127,8 +127,8 @@ describe("billable native turn usage", () => {
           true,
           status,
           [
-            { usage: { input_tokens: 100, cache_read_input_tokens: 40, output_tokens: 20 } },
-            { usage: { input_tokens: 5, cache_read_input_tokens: 2, output_tokens: 3 } },
+            { input_tokens: 100, cache_read_input_tokens: 40, output_tokens: 20 },
+            { input_tokens: 5, cache_read_input_tokens: 2, output_tokens: 3 },
           ],
         ),
       ).toEqual({
@@ -167,7 +167,7 @@ describe("billable native turn usage", () => {
         { subtype: "success", usage: { input_tokens: 5, output_tokens: 3 } },
         false,
         "completed",
-        [{ usage: { input_tokens: 4, output_tokens: 2 } }],
+        [{ input_tokens: 4, output_tokens: 2 }],
       ),
     ).toMatchObject({ usageStatus: "complete", inputTokens: 9, outputTokens: 5 });
   });

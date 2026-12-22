@@ -60,8 +60,6 @@ const TurnTokenUsageCommonFields = {
   modelRoundTrips: Schema.optional(NonNegativeInt),
   firstInputTokens: Schema.optional(NonNegativeInt),
   lastInputTokens: Schema.optional(NonNegativeInt),
-  // Provider-reported API time can overlap tools and exceed elapsed time.
-  modelApiMs: Schema.optional(NonNegativeInt),
   cachedInputTokens: Schema.optional(NonNegativeInt),
   cacheCreationTokens: Schema.optional(NonNegativeInt),
   reasoningTokens: Schema.optional(NonNegativeInt),

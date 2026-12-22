@@ -326,9 +326,9 @@ function isBoundedStructuredToolValue(value: unknown): boolean {
   return visit(value, 0);
 }
 
-function piToolOutput(result: unknown, toolName: string) {
+function piToolOutput(result: unknown, toolName: string): unknown {
   const rawContent = recordField(result, "content");
-  const content: ReadonlyArray<unknown> = Array.isArray(rawContent)
+  const content = Array.isArray(rawContent)
     ? rawContent
     : typeof rawContent === "string"
       ? [{ type: "text", text: rawContent }]

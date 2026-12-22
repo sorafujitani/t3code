@@ -3,7 +3,7 @@ import { useNowSecond } from "~/hooks/useNowSecond";
 import { AuthDiagnosticsReadScope, type ScopedThreadRef } from "@t3tools/contracts";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { useGT, useMessages } from "gt-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "~/components/ui/button";
 import {
   Select,
@@ -15,11 +15,11 @@ import {
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { cn } from "~/lib/utils";
 import { useQuietThreadProjection, useThreadHistory } from "~/state/entities";
-import { threadEnvironment } from "~/state/threads";
-import { useAtomCommand } from "~/state/use-atom-command";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { useEnvironmentScope } from "~/state/session";
+import { threadEnvironment } from "~/state/threads";
+import { useAtomCommand } from "~/state/use-atom-command";
 import { timelineCost, timelineMetrics } from "./TimelineMetrics.logic";
 
 function Meter({
@@ -50,15 +50,42 @@ function Value({ label, value, color }: { label: string; value: string; color?: 
   );
 }
 
+/** Loads older history, or the work folded under one anchor the metrics have not counted yet. */
+function useThreadHistoryLoader(threadRef: ScopedThreadRef) {
+  const gt = useGT();
+  const history = useThreadHistory(threadRef);
+  const run = useAtomCommand(threadEnvironment.loadEarlierHistory, { reportFailure: false });
+  const inFlight = useRef(false);
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const load = async (workAnchorId?: string) => {
+    if (inFlight.current || history.loading) return false;
+    inFlight.current = true;
+    setPending(true);
+    setFailed(false);
+    const result = await run({
+      environmentId: threadRef.environmentId,
+      input: { threadId: threadRef.threadId, ...(workAnchorId ? { workAnchorId } : {}) },
+    });
+    inFlight.current = false;
+    setPending(false);
+    setFailed(result._tag === "Failure" || result.value._tag === "error");
+    return result._tag === "Success" && result.value._tag === "loaded";
+  };
+  return {
+    load,
+    hasMore: history.hasMoreHistory,
+    loading: pending || history.loading,
+    error: failed ? gt`Could not load history. Try again.` : history.error,
+  };
+}
+
 export default function TimelineMetrics({ threadRef }: { threadRef: ScopedThreadRef }) {
   const gt = useGT();
   const locale = useFormattingLocale();
   const projection = useQuietThreadProjection(threadRef)?.projection;
-  const history = useThreadHistory(threadRef);
-  const load = useAtomCommand(threadEnvironment.loadEarlierHistory, { reportFailure: false });
+  const history = useThreadHistoryLoader(threadRef);
   const [scope, setScope] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
   if (!projection) return null;
   const data = timelineMetrics(projection, scope);
   const { tokens, selected, anchor } = data;
@@ -66,20 +93,6 @@ export default function TimelineMetrics({ threadRef }: { threadRef: ScopedThread
   const percent = (n: number | null) =>
     n === null ? "–" : n.toLocaleString(locale, { style: "percent", maximumFractionDigits: 1 });
   const rate = data.scored ? data.passed / data.scored : null;
-  const loadMore = async (workAnchorId?: string) => {
-    setLoading(true);
-    setFailed(false);
-    try {
-      const result = await load({
-        environmentId: threadRef.environmentId,
-        input: { threadId: threadRef.threadId, ...(workAnchorId ? { workAnchorId } : {}) },
-      });
-      setFailed(result._tag === "Failure" || result.value._tag === "error");
-    } catch {
-      setFailed(true);
-    }
-    setLoading(false);
-  };
   const all = gt`All loaded turns`;
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col text-xs tabular-nums">
@@ -119,29 +132,28 @@ export default function TimelineMetrics({ threadRef }: { threadRef: ScopedThread
         )}
       </div>
       <div key={selected?.id} className="min-h-0 flex-1 divide-y overflow-y-auto px-3">
-        {(anchor || history.hasMoreHistory || failed || history.error) && (
+        {(anchor || history.hasMore || history.error) && (
           <div className="flex flex-wrap items-center gap-1 py-2">
             {anchor && (
               <Button
                 variant="outline"
                 size="micro"
-                disabled={loading || history.loading}
-                onClick={() => void loadMore(anchor)}
+                disabled={history.loading}
+                onClick={() => void history.load(anchor)}
               >{gt`Load grouped work`}</Button>
             )}
-            {history.hasMoreHistory && (
+            {history.hasMore && (
               <Button
                 variant="outline"
                 size="micro"
-                disabled={loading || history.loading}
-                onClick={() => void loadMore()}
+                disabled={history.loading}
+                onClick={() => void history.load()}
               >{gt`Load older records`}</Button>
             )}
-            {(failed || history.error) && (
-              <p
-                role="alert"
-                className="text-destructive"
-              >{gt`Could not load history. Try again.`}</p>
+            {history.error && (
+              <p role="alert" className="text-destructive">
+                {history.error}
+              </p>
             )}
           </div>
         )}
@@ -360,9 +372,6 @@ function Timing({ data, now }: { data: Metrics; now: number }) {
           label={gt`Output tokens/s (excl. tools)`}
           value={speed === null ? "–" : speed.toLocaleString(locale, { maximumFractionDigits: 1 })}
         />
-        {data.tokens.apiMs !== null && (
-          <Value label={gt`Reported model API time`} value={duration(data.tokens.apiMs)} />
-        )}
       </dl>
       {data.timed !== data.turns && (
         <p className="text-muted-foreground">{gt`Turns with complete timing: ${{ count: data.timed }} / ${{ total: data.turns }}`}</p>

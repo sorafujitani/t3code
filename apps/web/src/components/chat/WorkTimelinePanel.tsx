@@ -1,18 +1,21 @@
 import { GTProvider, useGT, useLocale, useMessages } from "gt-react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { TimestampFormat } from "@t3tools/contracts/settings";
 import {
   ChevronRightIcon,
   CircleCheckIcon,
   CircleIcon,
   CircleSlashIcon,
   CircleXIcon,
-  LoaderCircleIcon,
 } from "lucide-react";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 
+import { useClientSettings } from "~/hooks/useSettings";
 import { cn } from "~/lib/utils";
-import { useThreadStatus, useThreadVisibleTurnItems } from "~/state/entities";
+import { useThreadStatus, useTimelineVisibleTurnItems } from "~/state/entities";
+import { formatDayAwareTimestamp, formatShortTimestamp } from "~/timestampFormat";
+import { Spinner } from "../ui/spinner";
 
 import {
   projectThreadTimeline,
@@ -22,21 +25,17 @@ import {
   type ThreadTimelineItem,
 } from "./WorkTimelinePanel.logic";
 
-const TrajectoryPanel = lazy(() => import("./TrajectoryPanel"));
-
 const TimelineMetrics = lazy(() => import("./TimelineMetrics"));
-
 const TimelineContext = lazy(() => import("./TimelineContext"));
 
-type TimelineTab = "tasks" | "trajectory" | "metrics" | "context";
+type TimelineTab = "tasks" | "metrics" | "context";
 
 export function WorkTimelinePanel(props: {
   readonly threadRef: ScopedThreadRef;
-  readonly workspaceRoot: string;
   readonly visible: boolean;
 }) {
   const gt = useGT();
-  const items = useThreadVisibleTurnItems(props.visible ? props.threadRef : null);
+  const items = useTimelineVisibleTurnItems(props.visible ? props.threadRef : null);
   const detailStatus = useThreadStatus(props.visible ? props.threadRef : null);
   if (
     props.visible &&
@@ -62,14 +61,7 @@ export function WorkTimelinePanel(props: {
       metrics={
         props.visible && (
           <Suspense fallback={<TimelineNotice title={gt`Loading…`} />}>
-            <TimelineMetrics key={props.threadRef.threadId} threadRef={props.threadRef} />
-          </Suspense>
-        )
-      }
-      trajectory={
-        props.visible && (
-          <Suspense fallback={<TimelineNotice title={gt`Loading trajectory…`} />}>
-            <TrajectoryPanel threadRef={props.threadRef} workspaceRoot={props.workspaceRoot} />
+            <TimelineMetrics key={scopedThreadKey(props.threadRef)} threadRef={props.threadRef} />
           </Suspense>
         )
       }
@@ -79,7 +71,6 @@ export function WorkTimelinePanel(props: {
 
 export function WorkTimelineBody(props: {
   readonly items: readonly ThreadTimelineItem[];
-  readonly trajectory?: ReactNode;
   readonly metrics?: ReactNode;
   readonly context?: ReactNode;
 }) {
@@ -95,11 +86,6 @@ export function WorkTimelineBody(props: {
       <TimelineTabButton selected={tab === "tasks"} onClick={() => setTab("tasks")}>
         {gt`Task tree`}
       </TimelineTabButton>
-      {props.trajectory && (
-        <TimelineTabButton selected={tab === "trajectory"} onClick={() => setTab("trajectory")}>
-          {gt`Trajectory`}
-        </TimelineTabButton>
-      )}
       {props.metrics && (
         <TimelineTabButton selected={tab === "metrics"} onClick={() => setTab("metrics")}>
           {gt`Metrics`}
@@ -119,7 +105,6 @@ export function WorkTimelineBody(props: {
       </GTProvider>
       {tab === "context" && props.context}
       {tab === "metrics" && props.metrics}
-      {tab === "trajectory" && props.trajectory}
     </WorkTimelineFrame>
   );
 }
@@ -140,6 +125,7 @@ function TimelineReady(props: {
 }) {
   const gt = useGT();
   const resolve = useMessages();
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const snapshot = projectThreadTimeline(props.items, resolve);
   const activity = activitySummary(snapshot.nodes, gt);
   return (
@@ -147,7 +133,7 @@ function TimelineReady(props: {
       {(snapshot.updatedAt || activity) && (
         <div className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2 text-xs text-muted-foreground">
           {snapshot.updatedAt && (
-            <span>{gt`Updated ${{ time: formatTimestamp(snapshot.updatedAt) }}`}</span>
+            <span>{gt`Updated ${{ time: formatDayAwareTimestamp(snapshot.updatedAt, timestampFormat, undefined, undefined, resolve) }}`}</span>
           )}
           {activity && <span>{activity}</span>}
         </div>
@@ -169,9 +155,9 @@ function activitySummary(
   nodes: readonly WorkTimelineNode[],
   gt: ReturnType<typeof useGT>,
 ): string | null {
-  const counted = nodes.filter((node) => !node.compact && !node.divider);
+  const counted = nodes.filter((node) => !node.compact);
   const running = counted.filter((node) => node.status === "in_progress").length;
-  const stopped = counted.filter((node) => node.statusLabel === gt`Stopped`).length;
+  const stopped = counted.filter((node) => node.status === "stopped").length;
   const parts = [
     running > 0 ? gt`${{ count: running }} running` : null,
     stopped > 0 ? gt`${{ count: stopped }} stopped` : null,
@@ -186,17 +172,15 @@ function TaskTree(props: { readonly nodes: readonly WorkTimelineNode[] }) {
   }
   return (
     <ol>
-      {props.nodes.map((node, index) =>
-        node.divider ? null : (
-          <li key={node.id} data-depth={node.depth} data-concurrent={node.concurrent}>
-            <TaskRow
-              node={node}
-              guides={guideColumns(props.nodes, index)}
-              connectDown={hasNestedChild(props.nodes, index)}
-            />
-          </li>
-        ),
-      )}
+      {props.nodes.map((node, index) => (
+        <li key={node.id} data-depth={node.depth} data-concurrent={node.concurrent}>
+          <TaskRow
+            node={node}
+            guides={guideColumns(props.nodes, index)}
+            connectDown={hasNestedChild(props.nodes, index)}
+          />
+        </li>
+      ))}
     </ol>
   );
 }
@@ -207,7 +191,8 @@ function TaskRow(props: {
   readonly connectDown: boolean;
 }) {
   const { node } = props;
-  const when = formatSpan(node);
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+  const when = formatSpan(node, timestampFormat);
   const [commandOpen, setCommandOpen] = useState(false);
   const command = node.command ?? "";
   const expandable = command.length > 40;
@@ -320,22 +305,12 @@ function ConcurrentRail(props: { readonly role: WorkTimelineNode["concurrent"] }
   );
 }
 
-function formatSpan(node: WorkTimelineNode): string | null {
-  if (node.compact || node.startedAt === undefined) return null;
-  const start = formatClock(node.startedAt);
-  if (start === null) return null;
+function formatSpan(node: WorkTimelineNode, timestampFormat: TimestampFormat): string {
+  if (node.compact || node.startedAt === undefined) return "";
+  const start = formatShortTimestamp(node.startedAt, timestampFormat);
   if (node.completedAt === undefined) return start;
-  const end = formatClock(node.completedAt);
-  if (end === null || end === start) return start;
-  return `${start}–${end}`;
-}
-
-function formatClock(iso: string): string | null {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return null;
-  const hours = String(date.getHours()).padStart(2, "0");
-  const minutes = String(date.getMinutes()).padStart(2, "0");
-  return `${hours}:${minutes}`;
+  const end = formatShortTimestamp(node.completedAt, timestampFormat);
+  return end === start ? start : `${start}–${end}`;
 }
 
 function guideColumns(
@@ -364,31 +339,28 @@ function hasNestedChild(nodes: readonly WorkTimelineNode[], index: number): bool
   return next !== undefined && next.depth > depth;
 }
 
+const STATUS_ICONS = {
+  pending: { Icon: CircleIcon, tone: "text-muted-foreground" },
+  completed: { Icon: CircleCheckIcon, tone: "text-success" },
+  failed: { Icon: CircleXIcon, tone: "text-destructive" },
+  stopped: { Icon: CircleSlashIcon, tone: "text-warning" },
+} satisfies Record<Exclude<WorkTimelineStatus, "in_progress">, unknown>;
+
 function StatusIcon(props: { readonly status: WorkTimelineStatus; readonly label: string }) {
-  const gt = useGT();
-  const className = "size-3.5";
-  const icon =
-    props.label === gt`Failed` ? (
-      <CircleXIcon aria-hidden className={cn(className, "text-destructive")} />
-    ) : props.label === gt`Stopped` ? (
-      <CircleSlashIcon aria-hidden className={cn(className, "text-warning")} />
-    ) : props.status === "in_progress" ? (
-      <LoaderCircleIcon aria-hidden className={cn(className, "animate-spin text-primary")} />
-    ) : props.status === "completed" ? (
-      <CircleCheckIcon aria-hidden className={cn(className, "text-success")} />
-    ) : (
-      <CircleIcon aria-hidden className={cn(className, "text-muted-foreground")} />
+  if (props.status === "in_progress") {
+    return (
+      <span className="text-primary">
+        <Spinner size="sm" role="img" aria-label={props.label} />
+      </span>
     );
-  return (
-    <span role="img" aria-label={props.label}>
-      {icon}
-    </span>
-  );
+  }
+  const { Icon, tone } = STATUS_ICONS[props.status];
+  return <Icon role="img" aria-label={props.label} className={cn("size-3.5", tone)} />;
 }
 
 function statusClass(status: WorkTimelineStatus): string {
   if (status === "in_progress") return "text-primary";
-  if (status === "blocked") return "text-warning";
+  if (status === "failed" || status === "stopped") return "text-warning";
   return "text-muted-foreground";
 }
 
@@ -413,25 +385,6 @@ function TimelineTabButton(props: {
   );
 }
 
-function TimelineNotice(props: { readonly title: string; readonly detail?: string }) {
-  return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
-      <p className="text-sm text-foreground">{props.title}</p>
-      {props.detail ? (
-        <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">{props.detail}</p>
-      ) : null}
-    </div>
-  );
-}
-
-function formatTimestamp(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
+function TimelineNotice(props: { readonly title: string }) {
+  return <p className="min-h-0 flex-1 px-3 py-4 text-sm text-foreground">{props.title}</p>;
 }

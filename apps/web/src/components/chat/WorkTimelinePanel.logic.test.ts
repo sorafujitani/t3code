@@ -17,13 +17,10 @@ function shownText(
     readonly note: string;
     readonly command?: string;
     readonly detail?: string;
-    readonly divider?: string;
   }[],
 ): string {
   return nodes
-    .map((node) =>
-      [node.title, node.note, node.command ?? "", node.detail ?? "", node.divider ?? ""].join("\n"),
-    )
+    .map((node) => [node.title, node.note, node.command ?? "", node.detail ?? ""].join("\n"))
     .join("\n");
 }
 
@@ -98,16 +95,11 @@ describe("projectThreadTimeline", () => {
       }),
     ]);
 
-    expect(
-      snapshot.nodes
-        .filter((node) => !node.divider)
-        .map((node) => [node.title, node.statusLabel, node.note]),
-    ).toEqual([
+    expect(snapshot.nodes.map((node) => [node.title, node.statusLabel, node.note])).toEqual([
       ["Linted files", "Failed", "vp lint"],
       ["Edited WorkTimelinePanel.tsx", "In progress", ""],
       ["Ran tests", "Completed", "vp test"],
     ]);
-    expect(snapshot.nodes.some((node) => node.divider)).toBe(false);
   });
 
   it("adds work that happens after the latest task list", () => {
@@ -391,7 +383,6 @@ describe("projectThreadTimeline", () => {
       }),
     ]);
 
-    expect(snapshot.nodes.some((node) => node.divider)).toBe(false);
     expect(shownText(snapshot.nodes)).not.toContain("Fix the header");
     expect(shownText(snapshot.nodes)).not.toContain("Draw the graph");
     expect(snapshot.nodes.map((node) => node.title)).toEqual([

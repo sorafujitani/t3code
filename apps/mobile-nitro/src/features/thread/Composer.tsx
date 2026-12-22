@@ -1041,7 +1041,6 @@ export function Composer(props: {
         attachments: references,
         context,
         modelSelection: picks.selection,
-        runtimeMode: picks.runtimeMode,
       });
       if (started._tag === "Failed") {
         settle(started.message ?? "Could not start a side chat.");

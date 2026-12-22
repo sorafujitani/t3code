@@ -5118,8 +5118,6 @@ describe("ClaudeAdapterV2 streaming, thinking, tool outputs, errors, usage & com
             usageScope: "main_agent",
             usageStatus: queryExits ? "partial" : "complete",
             hasSubagents: false,
-            modelRoundTrips: queryExits ? 1 : 2,
-            modelApiMs: queryExits ? 10 : 20,
             inputTokens: queryExits ? 3100 : 603 + 2847 + 11455,
             outputTokens: queryExits ? 40 : 46,
             cachedInputTokens: queryExits ? 2000 : 11455,
@@ -5771,8 +5769,6 @@ describe("ClaudeAdapterV2 streaming, thinking, tool outputs, errors, usage & com
           usageScope: "main_agent",
           usageStatus: "complete",
           hasSubagents: false,
-          modelRoundTrips: 1,
-          modelApiMs: 10,
           inputTokens: 1,
           outputTokens: 1,
           cachedInputTokens: 0,
@@ -6355,6 +6351,34 @@ describe("ClaudeAdapterV2 rollback", () => {
     assert.deepEqual(reader.result(), [
       { kind: "summary", text: "summary" },
       { kind: "user", text: "kept" },
+    ]);
+  });
+
+  it("keeps parallel tool calls and results that branch off the parent chain", () => {
+    const reader = claudeContext();
+    const call = (id: string, parentUuid: string) => ({
+      type: "assistant",
+      uuid: `call-${id}`,
+      parentUuid,
+      message: { id: "message", content: [{ type: "tool_use", id, name: "Read", input: id }] },
+    });
+    const result = (id: string) => ({
+      type: "user",
+      uuid: `result-${id}`,
+      parentUuid: `call-${id}`,
+      message: { content: [{ type: "tool_result", tool_use_id: id, content: `out ${id}` }] },
+    });
+    reader.push({ type: "user", uuid: "ask", parentUuid: null, message: { content: "ask" } });
+    reader.push(call("a", "ask"));
+    reader.push(call("b", "call-a"));
+    reader.push(result("a"));
+    reader.push(result("b"));
+    assert.deepEqual(reader.result(), [
+      { kind: "user", text: "ask" },
+      { kind: "call", name: "Read", text: "a" },
+      { kind: "call", name: "Read", text: "b" },
+      { kind: "result", text: "out a" },
+      { kind: "result", text: "out b" },
     ]);
   });
 

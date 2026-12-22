@@ -22,7 +22,6 @@ import {
   MessageId,
   type ModelSelection,
   type OrchestrationMessageContext,
-  type RuntimeMode,
   type ScopedThreadRef,
   ThreadId,
 } from "@t3tools/contracts";
@@ -138,7 +137,7 @@ function failureMessage(
 
 /**
  * apps/mobile's useStartSideChat: forks `source` into a side chat and sends `prompt` there with the
- * composer's model and permissions. Resolves the new thread, or why it did not start.
+ * composer's model and the server's Full access mode. Resolves the new thread, or why it did not start.
  */
 export async function startSideChat(
   input: {
@@ -147,7 +146,6 @@ export async function startSideChat(
     readonly attachments: ReadonlyArray<ChatAttachment>;
     readonly context: OrchestrationMessageContext | undefined;
     readonly modelSelection: ModelSelection | null;
-    readonly runtimeMode: RuntimeMode;
   },
   reuseUnconfirmed = true,
 ): Promise<
@@ -218,28 +216,6 @@ export async function startSideChat(
   if (reused !== null && sideChatHasStarted(sideChat)) {
     return startSideChat(input, false);
   }
-  if (input.runtimeMode !== sideChat.runtimeMode) {
-    const mode = await runAtomCommand(
-      appAtomRegistry,
-      threadEnvironment.setRuntimeMode,
-      {
-        environmentId,
-        input: {
-          threadId: targetThreadId,
-          runtimeMode: input.runtimeMode,
-          createdAt: new Date().toISOString(),
-        },
-      },
-      { reportFailure: false },
-    );
-    if (mode._tag === "Failure") {
-      discard();
-      return {
-        _tag: "Failed",
-        message: failureMessage(mode, mNow(msg("Could not set the side chat's permission mode."))),
-      };
-    }
-  }
   const turn = await runAtomCommand(
     appAtomRegistry,
     threadEnvironment.startTurn,
@@ -262,7 +238,8 @@ export async function startSideChat(
           },
           mNow,
         ),
-        runtimeMode: input.runtimeMode,
+        // This fork keeps the Full access side chats get from the server.
+        runtimeMode: sideChat.runtimeMode,
         interactionMode: "default",
         createdAt: new Date().toISOString(),
         resendUntilAnswered: true,

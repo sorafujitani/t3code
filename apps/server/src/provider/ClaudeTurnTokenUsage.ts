@@ -147,42 +147,20 @@ export interface ClaudeTurnObservations {
   readonly ledger?: ClaudeLedgerUsage | undefined;
 }
 
-interface ClaudeUsageSegment {
-  readonly usage?: unknown;
-  readonly num_turns?: number;
-  readonly duration_api_ms?: number;
-}
-
-export function claudeUsageSegment({ usage, num_turns, duration_api_ms }: SDKResultMessage) {
-  return { usage, num_turns, duration_api_ms };
-}
-
 export function normalizeClaudeTurnTokenUsage(
   result:
-    | (ClaudeUsageSegment & {
+    | {
         readonly subtype: SDKResultMessage["subtype"];
+        readonly usage?: unknown;
         readonly local_command?: unknown;
-      })
+      }
     | undefined,
   hasSubagents: boolean,
   terminalStatus: RuntimeTurnState,
-  earlierSegments: ReadonlyArray<ClaudeUsageSegment> = [],
+  earlierSegmentUsage: ReadonlyArray<unknown> = [],
   observed: ClaudeTurnObservations = {},
 ): TurnTokenUsage {
-  const segments = result ? [...earlierSegments, result] : earlierSegments;
-  const total = (field: "num_turns" | "duration_api_ms") => {
-    if (!segments.length) return undefined;
-    let sum = 0;
-    for (const segment of segments) {
-      const value = finiteNonNegativeInteger(segment[field]);
-      if (value === undefined) return undefined;
-      sum += value;
-    }
-    return sum;
-  };
   const observedFields = {
-    modelRoundTrips: total("num_turns"),
-    modelApiMs: total("duration_api_ms"),
     ...(observed.rootModels !== undefined && observed.rootModels.size > 0
       ? { models: [...observed.rootModels] }
       : {}),
@@ -191,10 +169,7 @@ export function normalizeClaudeTurnTokenUsage(
       : {}),
   };
   const finalUsage = result?.usage as Record<string, unknown> | undefined;
-  const usage = withEarlierSegmentUsage(
-    finalUsage ?? {},
-    earlierSegments.map((part) => part.usage),
-  );
+  const usage = withEarlierSegmentUsage(finalUsage ?? {}, earlierSegmentUsage);
   const uncachedInputTokens = finiteNonNegativeInteger(usage.input_tokens);
   const cachedInputTokens = finiteNonNegativeInteger(usage.cache_read_input_tokens);
   const cacheCreationTokens = finiteNonNegativeInteger(usage.cache_creation_input_tokens);

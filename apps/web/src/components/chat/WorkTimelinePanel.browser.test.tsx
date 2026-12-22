@@ -5,6 +5,7 @@ import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
+import { formatShortTimestamp } from "../../timestampFormat";
 import { RightPanelTabs } from "../RightPanelTabs";
 import { WorkTimelineBody } from "./WorkTimelinePanel";
 
@@ -101,10 +102,7 @@ it("shows the clock and a bracket when commands overlap", async () => {
   const lintEnd = "2026-11-15T11:40:30.000Z";
   const fmtStart = "2026-11-15T11:39:10.000Z";
   const fmtEnd = "2026-11-15T11:39:50.000Z";
-  const clock = (iso: string) => {
-    const date = new Date(iso);
-    return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
-  };
+  const clock = (iso: string) => formatShortTimestamp(iso, "locale");
   await using screen = await render(
     <WorkTimelineBody
       items={[

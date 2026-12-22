@@ -9,10 +9,11 @@ import type {
   ThreadContextBlock,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { CheckIcon, CopyIcon, RefreshCwIcon } from "lucide-react";
+import { CheckIcon, CopyIcon } from "lucide-react";
 import { useDeferredValue, useEffect, useState } from "react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
+import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
@@ -117,7 +118,7 @@ export default function TimelineContext({ threadRef }: { threadRef: ScopedThread
     reportFailure: false,
   });
   const [revision, refresh] = useState(0);
-  const version = JSON.stringify([providerId, run?.id, run?.status, revision]);
+  const version = JSON.stringify([providerId, run?.id, run?.completedAt != null, revision]);
   const [result, setResult] = useState<{ version: string; snapshot: Snapshot | null }>();
   const loading = result?.version !== version;
   const snapshot = result?.snapshot;
@@ -182,15 +183,13 @@ export default function TimelineContext({ threadRef }: { threadRef: ScopedThread
             size="icon-sm"
             aria-label={gt`Refresh`}
             disabled={loading}
-            onClick={() => {
-              refresh(revision + 1);
-            }}
+            onClick={() => refresh(revision + 1)}
           >
-            <RefreshCwIcon />
+            <RefreshIcon refreshing={loading} />
           </Button>
         </div>
       </div>
-      {loading || snapshot === undefined ? (
+      {snapshot === undefined ? (
         <p className="px-3">{gt`Loading…`}</p>
       ) : !snapshot ? (
         <p className="px-3">{gt`Could not load context.`}</p>

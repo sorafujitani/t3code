@@ -378,7 +378,6 @@ export function RightPanelSurfaceContent(props: {
           <WorkTimelinePanel
             key={`${scopedThreadKey(threadRef)}:${root}`}
             threadRef={threadRef}
-            workspaceRoot={root}
             visible={visible}
           />
         </Suspense>

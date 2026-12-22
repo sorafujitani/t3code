@@ -1939,8 +1939,26 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       );
     }
   };
+  const confirmDelete = async (title: string) => {
+    if (!confirmThreadDelete) return true;
+    const confirmed = await settlePromise(async () =>
+      readLocalApi()?.dialogs.confirm(
+        [
+          gt`Delete thread "${{ title }}"?`,
+          gt`This permanently clears conversation history for this thread.`,
+        ].join("\n"),
+        { variant: "destructive" },
+      ),
+    );
+    return confirmed._tag === "Success" && confirmed.value === true;
+  };
   const deleteSettledThread = useStableCallback((threadRef: ScopedThreadRef) => {
-    void attemptDelete(threadRef, { promptForWorktreeCleanup: false });
+    const thread = threadByKeyRef.current.get(scopedThreadKey(threadRef));
+    if (!thread) return;
+    void (async () => {
+      if (await confirmDelete(thread.title))
+        await attemptDelete(threadRef, { promptForWorktreeCleanup: false });
+    })();
   });
   const attemptUnsnooze = (threadRef: ScopedThreadRef) => {
     void (async () => {
@@ -3606,19 +3624,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           }
           case "delete": {
-            if (confirmThreadDelete) {
-              const confirmed = await settlePromise(() =>
-                api.dialogs.confirm(
-                  [
-                    gt`Delete thread "${{ title: thread.title }}"?`,
-                    gt`This permanently clears conversation history for this thread.`,
-                  ].join("\n"),
-                  { variant: "destructive" },
-                ),
-              );
-              if (confirmed._tag === "Failure" || !confirmed.value) return;
-            }
-            await attemptDelete(threadRef);
+            if (await confirmDelete(thread.title)) await attemptDelete(threadRef);
             return;
           }
           default:
@@ -3648,7 +3654,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const hasOpenModalLayer = (allowWorkspacePanel = false) =>
       Array.from(
         document.querySelectorAll(
-          ':is([role="dialog"], [role="alertdialog"], [data-slot="menu-popup"]):not([hidden], [hidden] *, [data-closed])',
+          ':is([role="dialog"], [role="alertdialog"], [data-slot="menu-popup"]):not([hidden], [hidden] *, [data-closed], [data-slot^="toast-viewport"] *)',
         ),
       ).some(
         (layer) =>

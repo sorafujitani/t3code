@@ -96,10 +96,6 @@ import { openSideThread, resolveThreadOpenRoute } from "../../lib/sideChatPane";
 import type { useLocalDispatchState } from "./useLocalDispatchState";
 const RELATED_THREAD_SHELL_WAIT_MS = 1_000;
 
-// The workspace panel is a dialog in compact layouts, but it is not a blocking prompt.
-const DELETE_BLOCKING_LAYER =
-  ':is([role="dialog"], [role="alertdialog"], [data-slot="menu-popup"]):not([hidden], [hidden] *, [data-closed], [data-thread-workspace-panel])';
-
 function actionErrorMessage(error: unknown): string {
   return errorDisplayMessage(error, m) ?? chatActionErrorMessage(error, m);
 }
@@ -213,7 +209,6 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
   const navigate = useNavigate();
   const view = useOwnerWindow();
   const router = useRouter();
-  const ownerDocument = view.document;
   const { settleThread, pinThread, confirmAndUnpinThread, deleteThread } = useThreadActions();
   const returnToMainWindow = useReturnToMainWindow();
   const canWriteSourceControl = useEnvironmentScope(environmentId, AuthSourceControlWriteScope);
@@ -742,20 +737,13 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     "thread.delete": ({ event }) => {
       if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return false;
       if (!activeThreadShell || !activeThreadRef) return false;
-      if (
-        event.isComposing ||
-        document.querySelector(DELETE_BLOCKING_LAYER) ||
-        (ownerDocument !== document && ownerDocument.querySelector(DELETE_BLOCKING_LAYER))
-      )
-        return false;
+      if (event.isComposing) return false;
       if (event.repeat || deletePendingRef.current) return;
       const api = readLocalApi();
       if (!api) return false;
       deletePendingRef.current = true;
       void (async () => {
         try {
-          // Pop-outs share the main window's confirmation host.
-          if (ownerDocument !== document) await window.desktopBridge?.revealWindow();
           const confirmed = await settlePromise(() =>
             api.dialogs.confirm(
               [

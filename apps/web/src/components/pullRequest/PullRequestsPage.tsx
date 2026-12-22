@@ -1633,6 +1633,16 @@ export function PullRequestsPage() {
     if (!event.repeat) void copyActiveReference(target, { notifySuccess: true });
   });
   const rightPanelTabsRef = useRef<RightPanelTabsHandle>(null);
+  const closeActiveSurfaceFromShortcut = useEffectEvent((event: KeyboardEvent) => {
+    const activeSurface = rightPanelState.isOpen
+      ? (selectedPullRequestSurface ?? selectedFile)
+      : null;
+    if (activeSurface === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat && !rightPanelTabsRef.current?.closeSelectedTabs())
+      closeSurfaces([activeSurface]);
+  });
   const toggleRightPanelFromShortcut = useEffectEvent((event: KeyboardEvent) => {
     if (!rightPanelAvailable) return;
     event.preventDefault();
@@ -1656,6 +1666,7 @@ export function PullRequestsPage() {
       const isCloseOrToggle = command === "rightPanel.close" || command === "rightPanel.toggle";
       if (isCloseOrToggle && document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null)
         return;
+      if (command === "rightPanel.close") closeActiveSurfaceFromShortcut(event);
       if (command === "rightPanel.toggle") toggleRightPanelFromShortcut(event);
       if (command === "rightPanel.toggleMaximized") toggleRightPanelMaximizedFromShortcut(event);
       if (command === "thread.copyReference") copyPullRequestFromShortcut(event);

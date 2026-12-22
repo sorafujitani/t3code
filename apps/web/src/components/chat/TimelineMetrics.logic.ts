@@ -61,6 +61,37 @@ function verificationCommand(raw: string) {
 }
 
 type Check = { command: string; passed: boolean | null };
+type CommandItem = Extract<ThreadStructureTurnItem, { type: "command_execution" }>;
+
+// Items keep their identity until they change, so a running turn parses only its new commands.
+const commandChecks = new WeakMap<CommandItem, Check | null>();
+
+function commandCheck(item: CommandItem) {
+  let check = commandChecks.get(item);
+  if (check === undefined) {
+    check = readCommandCheck(item);
+    commandChecks.set(item, check);
+  }
+  return check;
+}
+
+function readCommandCheck(item: CommandItem): Check | null {
+  const check = verificationCommand(item.input);
+  if (!check) return null;
+  const summary = item.verificationResult ?? verificationSummary(item.output);
+  let passed: boolean | null = null;
+  if (item.status === "completed" || item.status === "failed") {
+    if (check.masked) {
+      if (summary === "failed") passed = false;
+      else if (summary === "passed" && !check.multiple) passed = true;
+    } else if (item.status === "failed" || item.outputIndicatesFailure) passed = false;
+    else if (item.exitCode !== undefined) passed = item.exitCode === 0;
+    else if (summary && summary !== "empty") passed = summary === "passed";
+  }
+  if (summary === "empty" && (check.masked || passed !== false)) return null;
+  return { command: check.command, passed };
+}
+
 type Span = { start: number; end: number };
 function elapsed(spans: Span[]) {
   let total = 0;
@@ -89,22 +120,8 @@ function measureRun(run: OrchestrationV2Run, items: ThreadStructureTurnItem[]) {
     if (!TOOL_TYPES.has(item.type) || item.toolNonExecutionKind) continue;
     tools++;
     if (item.type === "command_execution") {
-      const check = verificationCommand(item.input);
-      if (check) {
-        const summary = item.verificationResult ?? verificationSummary(item.output);
-        let passed: boolean | null = null;
-        if (item.status === "completed" || item.status === "failed") {
-          if (check.masked) {
-            if (summary === "failed") passed = false;
-            else if (summary === "passed" && !check.multiple) passed = true;
-          } else if (item.status === "failed" || item.outputIndicatesFailure) passed = false;
-          else if (item.exitCode !== undefined) passed = item.exitCode === 0;
-          else if (summary && summary !== "empty") passed = summary === "passed";
-        }
-        if (summary !== "empty" || (!check.masked && passed === false)) {
-          checks.set(check.command, { command: check.command, passed });
-        }
-      }
+      const check = commandCheck(item);
+      if (check) checks.set(check.command, check);
     }
     if (!item.startedAt || start === null) {
       complete = false;
@@ -160,14 +177,7 @@ function tokenMetrics(usage: readonly (TurnTokenUsage | undefined)[]) {
   const measured = usage.filter(
     (u): u is TurnTokenUsage => u !== undefined && u.usageStatus !== "unavailable",
   );
-  function sum(
-    key:
-      | "inputTokens"
-      | "cachedInputTokens"
-      | "cacheCreationTokens"
-      | "outputTokens"
-      | "modelApiMs",
-  ) {
+  function sum(key: "inputTokens" | "cachedInputTokens" | "cacheCreationTokens" | "outputTokens") {
     if (!measured.length) return null;
     let total = 0;
     for (const entry of measured) {
@@ -189,7 +199,6 @@ function tokenMetrics(usage: readonly (TurnTokenUsage | undefined)[]) {
     hit: input && read !== null && read <= input ? read / input : null,
     trips: trips.length ? trips.reduce((a, b) => a + b, 0) : null,
     incompleteTrips: trips.length !== usage.length,
-    apiMs: measured.length === usage.length ? sum("modelApiMs") : null,
   };
 }
 

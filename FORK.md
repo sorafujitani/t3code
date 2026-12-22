@@ -28,16 +28,15 @@ upstream `pingdotgg/t3code` `main`（`3ab777e183`、`v0.1.17-nightly.20261214.61
 
 - `thread.previous` / `thread.next` に `mod+shift+arrowup` / `mod+shift+arrowdown` を追加する（`!modelPickerOpen` 時）。コンポーザーにフォーカスがある状態や非表示の `keepMounted` ポップオーバーが残っている状態でも移動でき、先頭・末尾でループする
 - `mod+shift+d` / `mod+shift+backspace` で `thread.delete` を実行する（`!terminalFocus`）。右パネルからも削除でき、サイドチャットや独立ウィンドウではそのスレッドを対象にする。従来の音声入力 `composer.dictation` は `mod+alt+d` へ移動した
-- サイドバーの **Settled** にあるスレッドは、各行の削除ボタンから削除できる。この操作では関連する worktree の削除を提案しない
+- サイドバーの **Settled** にあるスレッドは、各行の削除ボタンから確認のうえ削除できる（確認は設定 `confirmThreadDelete` に従う）。この操作では関連する worktree の削除を提案しない
 - `ConfirmDialogOptions.initialFocus` を `destructive` バリアントでも有効にし、キーボードからのスレッド削除確認ダイアログを開いた直後に `Enter` で確定できるようにする
 
-### 4. スレッドタイムラインビュー（Task tree / Trajectory / Metrics / Ctx）
+### 4. スレッドタイムラインビュー（Task tree / Metrics / Ctx）
 
-`apps/web/src/components/chat/WorkTimelinePanel.tsx`、`apps/web/src/components/chat/WorkTimelinePanel.logic.ts`、`apps/web/src/components/chat/TrajectoryPanel.tsx`、`apps/web/src/components/chat/TrajectoryInspector.tsx`、`apps/web/src/components/chat/TrajectoryToolDetail.tsx`、`apps/web/src/components/chat/trajectory.ts`、`apps/web/src/rightPanelStore.ts`、`apps/web/src/closedViewStore.ts`、`apps/web/src/reopenClosedView.ts`、`scripts/scenarios/trajectory.e2e.ts`
+`apps/web/src/components/chat/WorkTimelinePanel.tsx`、`apps/web/src/components/chat/WorkTimelinePanel.logic.ts`、`apps/web/src/rightPanelStore.ts`、`apps/web/src/closedViewStore.ts`、`apps/web/src/reopenClosedView.ts`、`scripts/scenarios/work-timeline.e2e.ts`
 
 - 右パネルのサーフェスに **Timeline**（`work-timeline`、ランチャーショートカット `W`）を追加する。閉じたタブの再オープンにも対応する
 - **Task tree** は UI の言語設定にかかわらず、最新プランと直近の作業を日本語の見出しで表示する。検索語や対象ファイルを含む作業名、親子関係、並行実行した範囲を確認できる
-- **Trajectory** は個別のターン・ツール実行レコードを新しい順に表示する。行クリックで入出力・画像・タイムスタンプ・プロバイダー報告トークン数を展開できるほか、折りたたまれた呼び出しを含む検索、過去レコードのページ読み込み、グループ化されたツール呼び出しの展開に対応する
 
 #### Metrics（ターンごとの実行状況とコスト）
 
@@ -56,10 +55,10 @@ upstream `pingdotgg/t3code` `main`（`3ab777e183`、`v0.1.17-nightly.20261214.61
 
 ### 5. コンポーザー下のステータスライン
 
-`apps/web/src/components/chat/ComposerStatusLine.tsx`、`apps/web/src/components/chat/ComposerStatusLine.logic.ts`、`apps/web/src/components/chat/ChatComposer.tsx`、`apps/web/src/components/ChatView.tsx`
+`apps/web/src/components/chat/ComposerStatusLine.tsx`、`apps/web/src/components/chat/ComposerStatusLine.logic.ts`、`apps/web/src/components/ChatView.tsx`
 
 - Web / Desktop のコンポーザー下（`sm` 以上）に 1 行の等幅ステータスラインを表示する
-- 表示項目はハーネス名・コンテキストウィンドウ使用率（`ctx <max> <pct>%` または `used`）・直近リクエストのプロンプトキャッシュヒット率（`cache hit <pct>%`）・ユーザーターン数（steering メッセージは同一 run として重複カウントしない）
+- 表示項目はハーネス名・コンテキストウィンドウ使用率（`ctx <max> <pct>%` または `used`）・直近リクエストのプロンプトキャッシュヒット率（`cache hit <pct>%`）・ユーザーターン数（steering メッセージは同一 run として重複カウントしない。未読み込みの履歴がある間は `N+` と表示する）
 - Codex / Claude Code は実行中に報告された使用量を反映する。Pi は最後のアシスタントメッセージで確定したトークン数も取り込む
 
 ### 6. サイドチャット既定 Full access 化とフォーカス移動
