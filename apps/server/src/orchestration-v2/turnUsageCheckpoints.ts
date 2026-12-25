@@ -40,6 +40,10 @@ export function makeTurnUsageCheckpoints() {
             ...turn,
             tokenUsage: previous.tokenUsage,
             turnTokenUsage: previous.turnTokenUsage,
+            // A weak ref can move with every reply. It waits with the counters.
+            ...(turn.nativeTurnRef?.strength === "weak"
+              ? { nativeTurnRef: previous.nativeTurnRef }
+              : {}),
           },
           previous,
         )
