@@ -275,6 +275,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       command: "thread.previous",
       when: undefined,
       addedWhen: "!modelPickerOpen",
+      tabKey: "ctrl+shift+tab",
       migratedWhen: "!rightPanelFocus",
     },
     {
@@ -283,6 +284,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       command: "thread.next",
       when: undefined,
       addedWhen: "!modelPickerOpen",
+      tabKey: "ctrl+tab",
       migratedWhen: "!rightPanelFocus",
     },
     {
@@ -308,6 +310,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
         const migratedWhen = "migratedWhen" in row ? row.migratedWhen : when;
         assert.deepStrictEqual(yield* rulesForCommand, [
           { key: addedKey, command, when: addedWhen },
+          ...("tabKey" in row ? [{ key: row.tabKey, command, when: "isDesktop" }] : []),
           { key, command, ...(migratedWhen === undefined ? {} : { when: migratedWhen }) },
         ]);
         yield* writeKeybindingsConfig(keybindingsConfigPath, [existing]);

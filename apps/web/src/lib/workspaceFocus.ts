@@ -531,7 +531,10 @@ export function createWorkspaceFocusController(doc: Document) {
     onUserInput();
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (!cancelOnInput || !pending) return;
+    if (!cancelOnInput || !pending) {
+      onUserInput();
+      return;
+    }
     // A modifier pressed before the next chord (Shift before Shift+S) completes the pending focus.
     if (
       event.key === "Shift" ||
@@ -542,7 +545,7 @@ export function createWorkspaceFocusController(doc: Document) {
       tryFocus();
       return;
     }
-    cancelRequest();
+    onUserInput();
   };
   doc.addEventListener("pointerdown", onPointerDown, true);
   doc.addEventListener("keydown", onKeyDown, true);

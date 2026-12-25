@@ -35,6 +35,7 @@ import type {
   PullRequestReviewPosition,
   PullRequestReviewThread,
   PullRequestThreadCommentsResult,
+  PullRequestThreadComment,
 } from "@t3tools/contracts/pullRequest";
 import {
   ChevronDownIcon,
@@ -482,6 +483,69 @@ function isRemovedLine(fileDiff: FileDiffMetadata, oldLine: number): boolean {
 // Session-only: switching threads unmounts the panel, and the Code tab comes back as it was left.
 const foldsByScopeKey = new Map<string, PullRequestDiffFolds>();
 
+function ReviewCommentActions({
+  comment,
+  onDeleted,
+  resolved,
+  detail,
+  environmentId,
+  reference,
+  onRefresh,
+  onRequestChanges,
+}: {
+  comment: PullRequestThreadComment;
+  onDeleted: () => void;
+  resolved: boolean;
+  detail: PullRequestDetailView;
+  environmentId: EnvironmentId;
+  reference: PullRequestRef;
+  onRefresh: () => void;
+  onRequestChanges: (() => void) | undefined;
+}) {
+  const gt = useGT();
+  const deleteButtonFor = usePullRequestCommentDeletion({
+    detail,
+    environmentId,
+    reference,
+    onRefresh,
+  });
+  const reviewPermitted = useAtomValue(
+    pullRequestEnvironment.submitReview.permissionAtom(environmentId),
+  );
+  const reviewKey = pullRequestReviewKey(reference);
+  const canRequestChanges =
+    reviewPermitted &&
+    detail.state === "open" &&
+    detail.capabilities.review.verdicts.includes("request-changes") &&
+    detail.viewerPermissions.verdicts.includes("request-changes") &&
+    onRequestChanges !== undefined;
+
+  const requestChanges = canRequestChanges
+    ? (url: string) => {
+        const store = usePullRequestReviewStore.getState();
+        const summary = store.summaries[reviewKey] ?? "";
+        if (!summary.split("\n").includes(url)) {
+          store.setSummary(reviewKey, summary.trim() ? summary + "\n\n" + url : url);
+        }
+        onRequestChanges();
+      }
+    : undefined;
+  return (
+    <>
+      {requestChanges && !resolved && comment.url && isOwnComment(detail, comment) ? (
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={() => comment.url && requestChanges(comment.url)}
+        >
+          {gt`Request changes`}
+        </Button>
+      ) : null}
+      {deleteButtonFor({ ...comment, kind: "review-comment" }, onDeleted)}
+    </>
+  );
+}
+
 function PullRequestCodeTab({
   scrollerRef,
   environmentId,
@@ -764,32 +828,6 @@ function PullRequestCodeTab({
     resolve: hostReview.resolve && detail.viewerPermissions.resolve,
   };
   const canCommentOnLines = review.inlineComment && commit === null;
-  const deleteButtonFor = usePullRequestCommentDeletion({
-    detail,
-    environmentId,
-    reference,
-    onRefresh,
-  });
-  const reviewPermitted = useAtomValue(
-    pullRequestEnvironment.submitReview.permissionAtom(environmentId),
-  );
-  const canRequestChanges =
-    reviewPermitted &&
-    detail.state === "open" &&
-    hostReview.verdicts.includes("request-changes") &&
-    detail.viewerPermissions.verdicts.includes("request-changes") &&
-    onRequestChanges !== undefined;
-
-  const requestChanges = canRequestChanges
-    ? (url: string) => {
-        const store = usePullRequestReviewStore.getState();
-        const summary = store.summaries[reviewKey] ?? "";
-        if (!summary.split("\n").includes(url)) {
-          store.setSummary(reviewKey, summary.trim() ? summary + "\n\n" + url : url);
-        }
-        onRequestChanges();
-      }
-    : undefined;
   const rangeComments = hostReview.rangeComment === true;
   // Agent context is local, so it does not require host comment permission.
   const canSelectLines =
@@ -1478,18 +1516,16 @@ function PullRequestCodeTab({
         )
       }
       renderCommentActions={(comment, onDeleted) => (
-        <>
-          {requestChanges && !thread.isResolved && comment.url && isOwnComment(detail, comment) ? (
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={() => comment.url && requestChanges(comment.url)}
-            >
-              {gt`Request changes`}
-            </Button>
-          ) : null}
-          {deleteButtonFor({ ...comment, kind: "review-comment" }, onDeleted)}
-        </>
+        <ReviewCommentActions
+          comment={comment}
+          onDeleted={onDeleted}
+          resolved={thread.isResolved}
+          detail={detail}
+          environmentId={environmentId}
+          reference={reference}
+          onRefresh={onRefresh}
+          onRequestChanges={onRequestChanges}
+        />
       )}
       canEditComment={(comment) =>
         canEditPullRequestComment(detail, {

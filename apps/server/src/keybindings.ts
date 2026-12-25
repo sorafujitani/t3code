@@ -148,13 +148,13 @@ const LATE_DEFAULT_KEYBINDINGS: ReadonlyArray<{
   // those IDs without adding Ctrl+Tab, so these need their own.
   {
     id: "thread.next:add-ctrl+tab",
-    match: defaultKeybinding("thread.next", "mod+shift+]"),
+    match: { key: "mod+shift+]", command: "thread.next" },
     onlyStock: true,
     add: defaultKeybinding("thread.next", "ctrl+tab"),
   },
   {
     id: "thread.previous:add-ctrl+shift+tab",
-    match: defaultKeybinding("thread.previous", "mod+shift+["),
+    match: { key: "mod+shift+[", command: "thread.previous" },
     onlyStock: true,
     add: defaultKeybinding("thread.previous", "ctrl+shift+tab"),
   },
@@ -739,7 +739,7 @@ const make = Effect.gen(function* () {
           runtimeConfig.keybindings.some((entry) => isSameKeybindingRule(entry, match)) &&
           !(
             onlyStock &&
-            customConfig.some(
+            runtimeConfig.keybindings.some(
               (entry) => entry.command === match.command && !isSameKeybindingRule(entry, match),
             )
           ),
